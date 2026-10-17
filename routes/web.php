@@ -5,6 +5,7 @@ use App\Http\Controllers\BuildController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PrebuiltController;
 use App\Http\Controllers\FeaturedController;
+use App\Http\Controllers\PremiumCatalogueController;
 use App\Http\Controllers\SoftwareController;
 use Illuminate\Support\Facades\Route;
 
@@ -163,6 +164,15 @@ Route::get('/prebuilts', [PrebuiltController::class, 'index'])->name('prebuilts'
 Route::get('/featured', [FeaturedController::class, 'index'])->name('featured');
 Route::get('/featured/{slug}/apply', [FeaturedController::class, 'apply'])->name('featured.apply');
 Route::get('/builder/preset/{slug}', [PrebuiltController::class, 'preset'])->name('prebuilts.preset');
+
+// Premium systems catalogue (Boss, 2026-10-17): five systems per resolution tier
+// per usage type, generated from production by `php artisan premium:catalogue`.
+// The index page reads the published JSON first, so it keeps serving - with a
+// dated price banner - while the catalogue database is unreachable; the preset
+// endpoint resolves parts live, because loading a build into the builder has to
+// use the real, sellable rows.
+Route::get('/premium', [PremiumCatalogueController::class, 'index'])->name('premium');
+Route::get('/premium/{ref}/preset', [PremiumCatalogueController::class, 'preset'])->name('premium.preset');
 
 /*
  * PCTG Business â€” the professional sub-brand.

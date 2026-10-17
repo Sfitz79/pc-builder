@@ -121,6 +121,24 @@ class BuildPremiumCatalogue extends Command
     {
         $dryRun = (bool) $this->option('dry-run');
         $override = $this->option('budget');
+
+        // PROVE THE DATABASE BEFORE A SWEEP, and prove it is the POOLED endpoint.
+        //
+        // This is a sweep: 27 budgets x 12 cells, each running the full
+        // recommendation engine against production Neon. Measured 2026-10-17 that
+        // is enough load to exhaust a free-tier quota and take pctechguy.app's
+        // data routes down with it. So: one cheap query first, refuse to start on
+        // a database that cannot answer, and say what the run will cost before it
+        // spends it.
+        try {
+            $activeComponents = Component::query()->where('active', true)->count();
+        } catch (\Throwable $e) {
+            $this->error('Cannot reach the catalogue database, so no catalogue can be built: ' . mb_substr($e->getMessage(), 0, 200));
+            $this->comment('Fix the connection or wait for the provider, then run this again. Nothing was written.');
+            return 2;
+        }
+        $this->line(sprintf('catalogue: %d active component(s) reachable.', $activeComponents));
+
         $bands = $recommendations->workableBands();
         $workloads = config('workloads.workloads');
 
@@ -304,6 +322,14 @@ class BuildPremiumCatalogue extends Command
     /**
      * One system at one price point, or null when the engine cannot fill the
      * budget with a complete, compatible machine.
+     *
+     * A REFUSED DATABASE IS FATAL, NOT A MISSING BUILD. Measured 2026-10-17: Neon
+     * started returning "Your account or project has exceeded the quota" partway
+     * through a sweep, and this method caught the exception, returned null, and
+     * the loop carried on through 26 more budgets x 12 cells - hundreds of
+     * attempts against a database that was refusing every one. That is both what
+     * finished the quota off and what wrote a catalogue containing five systems
+     * that looked like a successful run. A refusal now stops the whole command.
      */
     protected function buildOne(
         AIRecommendationService $recommendations,
@@ -317,6 +343,15 @@ class BuildPremiumCatalogue extends Command
     ): ?array {
         try {
             $build = $recommendations->recommend($budget, $purpose, $tier);
+        } catch (\Illuminate\Database\QueryException $e) {
+            // A refused or exhausted database is not "no build at this price".
+            $message = $e->getMessage();
+            if (preg_match('/quota|too many connections|password authentication|SSL SYSCALL|terminating connection|server closed/i', $message)) {
+                $this->error('THE DATABASE REFUSED THE CONNECTION - stopping rather than hammering it: ' . mb_substr($message, 0, 200));
+                throw $e;
+            }
+            $this->warn("recommend() failed for {$purpose}/{$tier}: " . mb_substr($message, 0, 160));
+            return null;
         } catch (\Throwable $e) {
             $this->warn("recommend() threw for {$purpose}/{$tier}: " . $e->getMessage());
             return null;
