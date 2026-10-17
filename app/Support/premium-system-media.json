@@ -1,0 +1,11 @@
+{
+    "gaming-1080p-1":  {
+                           "image_url":  "https://pctechguyonline.com/img/test-system.jpg",
+                           "image_alt":  "PCTG gaming system, front three-quarter view",
+                           "shopify_handle":  "pctg-gaming-1080p-1"
+                       },
+    "gaming-1080p-2":  {
+                           "image_url":  "https://pctechguyonline.com/img/test-2.jpg",
+                           "shopify_handle":  "pctg-gaming-1080p-2"
+                       }
+}

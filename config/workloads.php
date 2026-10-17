@@ -162,11 +162,36 @@ return [
         'gaming' => [
             'label' => 'Gaming',
             'segment' => 'gaming',
-            'aliases' => ['game', 'games', 'fps', 'esports', 'competitive'],
-            'blurb' => 'Frame rate in competitive shooters and open worlds.',
+            'aliases' => ['game', 'games', 'fps'],
+            'blurb' => 'Frame rate in open worlds and single-player.',
             'guidance' => 'Prioritise GPU then CPU. High refresh rate is the goal, '
                 . 'so favour high frame rates over high resolution.',
             'weights' => ['gpu' => 95, 'cpu' => 70, 'ram' => 45, 'storage' => 30, 'psu' => 40],
+        ],
+        // E-GAMER, added 2026-10-17 on the Boss's instruction.
+        //
+        // WHY IT IS NOT A SYNONYM FOR 'gaming': the esports aliases (esports,
+        // competitive) used to point at the gaming workload, which is the same
+        // kind of confident-wrong-answer bug this file was written to stop. An
+        // e-gamer machine is constrained differently from a gamer's: the frame
+        // rate that matters is the one in CS2/Valorant/Overwatch at 1080p on a
+        // high-refresh screen, where CPU-bound frametime and 1% lows decide the
+        // round, and where a 4090 is wasted money while a 2060-class card with
+        // fast memory is not. Weighting GPU at 95 like the gaming workload would
+        // have recommended exactly the wrong machine.
+        'egaming' => [
+            'label' => 'E-Gamer',
+            'segment' => 'gaming',
+            'aliases' => ['esports', 'e-gamer', 'egamer', 'e gamer', 'competitive', 'tournament'],
+            'blurb' => 'Competitive play: high refresh, low latency, frametime that holds.',
+            'guidance' => 'Optimise for sustained high refresh rate and 1% lows, not '
+                . 'peak frames. The CPU and fast memory matter as much as the GPU, and '
+                . 'the GPU only has to hold the frame target. Do not quote an encode-limited '
+                . 'card if they also stream; if they do not stream, leave the VRAM budget '
+                . 'lean rather than buying headroom nobody will use.',
+            'weights' => ['gpu' => 88, 'cpu' => 88, 'ram' => 55, 'storage' => 35, 'psu' => 40],
+            'minRamGb' => 32,
+            'requires' => ['high_refresh_friendly'],
         ],
         'streaming' => [
             'label' => 'Streaming',

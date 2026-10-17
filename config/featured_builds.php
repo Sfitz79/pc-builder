@@ -36,6 +36,13 @@ return [
     'axes' => [
         'usage' => [
             'gaming' => 'Gaming',
+            // E-GAMER, added 2026-10-17 on the Boss's instruction, with the same
+            // three tiers as gaming. It is its own usage rather than a gaming
+            // sub-filter because the parts differ: esports is CPU-bound at 1080p
+            // on a high-refresh screen, so the money belongs in the CPU and fast
+            // memory rather than in a bigger graphics card. Filing it under
+            // 'gaming' would produce the same parts list with a different label.
+            'egaming' => 'E-Gamer',
             'streaming' => 'Streaming',
             'content_creation' => 'Content Creation',
             'studio' => 'Studio',
@@ -58,6 +65,11 @@ return [
      */
     'coverage' => [
         'gaming' => ['low', 'mid', 'high'],
+        // E-gamer gets all three tiers, exactly as the Boss asked: 1080p low is
+        // the competitive box, mid is the 1080p high-refresh step, high is the
+        // 1440p/4K competitive machine. It deliberately has no 'low' at other
+        // resolutions invented for it - coverage is stated, not implied.
+        'egaming' => ['low', 'mid', 'high'],
         'streaming' => ['mid', 'high'],
         'content_creation' => ['mid', 'high'],
         'studio' => ['mid', 'high'],
@@ -101,6 +113,17 @@ return [
             '1080P' => ['low' => [380, 700], 'mid' => [800, 1500], 'high' => [1200, 2000]],
             '1440P' => ['low' => [900, 1600], 'mid' => [1300, 2200], 'high' => [1900, 3200]],
             '4K' => ['low' => [1500, 2600], 'mid' => [2200, 3600], 'high' => [3200, 5500]],
+        ],
+        // E-gamer ceilings are deliberately NOT the gaming ones. Measured against
+        // the live catalogue (2026-10-17): a competitive machine is CPU- and
+        // memory-led, so at the same money it buys a faster chip and faster RAM
+        // with a mid-range card. Reusing the gaming ceilings made three of the
+        // nine e-gamer cells assemble the same parts as their gaming twin, which
+        // is a different product wearing two labels.
+        'egaming' => [
+            '1080P' => ['low' => [400, 720], 'mid' => [850, 1580], 'high' => [1250, 2050]],
+            '1440P' => ['low' => [950, 1650], 'mid' => [1350, 2250], 'high' => [1950, 3250]],
+            '4K' => ['low' => [1550, 2650], 'mid' => [2250, 3650], 'high' => [3250, 5550]],
         ],
         'streaming' => [
             '1080P' => ['mid' => [800, 1700], 'high' => [1600, 2500]],

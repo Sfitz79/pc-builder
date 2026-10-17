@@ -94,3 +94,8 @@ public/hot
 
 # local run logs - never commit
 price-fill.log
+
+# Premium catalogue: the generated file IS committed (it is the catalogue the site
+serves), but its rotation backups are not. app/Support/premium-systems.json.bak-*
+app/Support/premium-systems.json.partial-*
+app/Support/*.bak-*
