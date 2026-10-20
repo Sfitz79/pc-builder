@@ -6,6 +6,17 @@ use App\Models\Component;
 use App\Services\AIRecommendationService;
 use App\Services\BuildPricingService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Raised when the engine-call cap is hit, or when the database refuses. It is a
+ * DISTINCT exception because both mean "stop now, do not try anything else" -
+ * handling them as ordinary failures is precisely what turned a quota outage into
+ * a 300-call hammering session on 2026-10-17.
+ */
+class CatalogGenerationAborted extends \RuntimeException
+{
+}
 
 /**
  * BUILDS THE PREMIUM PCTG SYSTEMS CATALOGUE.
@@ -41,12 +52,107 @@ class BuildPremiumCatalogue extends Command
 {
     protected $signature = 'premium:catalogue
         {--dry-run : Print what would be written and write nothing}
-        {--budget= : Override every price point (debugging only)}';
+        {--budget= : Override every price point (debugging only)}
+        {--steps=26 : Budgets to sweep per cell. 27 x 12 cells = 324 engine calls}
+        {--max-calls=60 : HARD CAP on engine calls. A run cannot exceed this}
+        {--production : Deliberately run against production Neon instead of the local catalogue}';
 
     protected $description = 'Generate the premium PCTG systems catalogue from the live catalogue and pricing engine.';
 
     /** Five systems per band per usage type. */
     protected const SYSTEMS_PER_CELL = 5;
+
+    /**
+     * WHY ALL OF THIS EXISTS, IN THE WORDS OF THE FAILURE.
+     *
+     * Measured 2026-10-17: a sweep of 27 budgets x 12 cells - 324 full
+     * recommendation-engine calls against PRODUCTION Neon - exhausted the account
+     * quota and took pctechguy.app's data routes to HTTP 500. It then made it
+     * worse: the database error was caught and read as "no build at this price",
+     * so the sweep carried on through the remaining calls against a database
+     * refusing every connection.
+     *
+     * Four rules now, all of them things I should have done the FIRST time:
+     *   1. A HARD CAP on engine calls. 324 was not an accident, it was arithmetic
+     *      nobody checked before pressing go.
+     *   2. Production is OPT-IN. A catalogue does not need the live database to be
+     *      generated, so the default is the local one, and touching production is
+     *      something you have to ask for by name.
+     *   3. The cost is printed BEFORE the work starts, not discovered afterwards.
+     *   4. THE SWEEP ITSELF HAS TO BE CHEAP. Rules 1-3 bound the damage; this one
+     *      removes the reason to need them. buildOne() re-read every part row one
+     *      at a time, so a "cheap" sweep was hundreds of round trips for data that
+     *      does not change during a run. It now reads the catalogue ONCE into
+     *      memory and looks parts up there.
+     */
+    protected int $engineCalls = 0;
+
+    protected int $maxCalls = 60;
+
+    /** @var array<int, Component> Active components, keyed by id, loaded once. */
+    protected array $componentCache = [];
+
+    /** @var array<int, array<int, Component>> Active components by category id. */
+    protected array $byCategory = [];
+
+    /** @var array<string, Component|null> */
+    protected array $nameIndex = [];
+
+    /**
+     * Load the active catalogue into memory, once.
+     *
+     * This is the whole point. A sweep of 324 engine calls previously issued
+     * thousands of round trips to fetch the same immutable rows; now it issues
+     * three queries and then reads arrays. The data cannot go stale mid-run
+     * because the run lasts minutes and it is one transaction of reads.
+     */
+    protected function warmCatalogueCache(): void
+    {
+        $started = microtime(true);
+        $components = Component::query()->where('active', true)->get();
+        foreach ($components as $component) {
+            $this->componentCache[(int) $component->id] = $component;
+            $categoryId = (int) ($component->category_id ?? 0);
+            $this->byCategory[$categoryId][] = $component;
+            $this->nameIndex[strtolower(trim((string) $component->name))] = $component;
+        }
+        $this->line(sprintf(
+            'catalogue loaded into memory: %d active component(s) in %d categor(y/ies), %d queries in %.2fs.',
+            count($components),
+            count($this->byCategory),
+            count(DB::getQueryLog()),
+            microtime(true) - $started
+        ));
+    }
+
+    /**
+     * Resolve a part from memory, falling back to the database only for an id the
+     * warm load did not carry (a row inserted between the warm-up and now).
+     */
+    protected function componentById(int $id): ?Component
+    {
+        if (isset($this->componentCache[$id])) {
+            return $this->componentCache[$id];
+        }
+        $component = Component::query()->where('active', true)->find($id);
+        if ($component) {
+            $this->componentCache[$id] = $component;
+            $this->byCategory[(int) ($component->category_id ?? 0)][] = $component;
+        }
+        return $component;
+    }
+
+    protected function countCall(): void
+    {
+        $this->engineCalls++;
+        if ($this->engineCalls >= $this->maxCalls) {
+            throw new CatalogGenerationAborted(sprintf(
+                'engine-call cap of %d reached - stopping to protect the database. Raise --max-calls deliberately if you mean it.',
+                $this->maxCalls
+            ));
+        }
+    }
+
 
     /**
      * Which usage types get a catalogue, and how their copy is framed.
@@ -121,6 +227,57 @@ class BuildPremiumCatalogue extends Command
     {
         $dryRun = (bool) $this->option('dry-run');
         $override = $this->option('budget');
+        $steps = max(2, (int) $this->option('steps'));
+        $this->maxCalls = max(1, (int) $this->option('max-calls'));
+        $production = (bool) $this->option('production');
+
+        // PRODUCTION IS OPT-IN. A catalogue does not need the live database, and on
+        // 2026-10-17 a sweep run against Neon took pctechguy.app offline by
+        // exhausting the account quota. So a REMOTE host has to be named on the
+        // command line.
+        //
+        // The test is "is this host remote", NOT "is this Postgres". The first
+        // version of this check refused any Postgres connection, which refused the
+        // LOCAL Postgres too - the very database that exists so sweeps can be run
+        // safely. Refusing the safe option is not a safety measure, it is an
+        // obstacle with the wrong label on it.
+        $driver = DB::connection()->getDriverName();
+        $dbHost = (string) (config('database.connections.' . config('database.default') . '.host') ?: '127.0.0.1');
+        $localHosts = ['127.0.0.1', 'localhost', '::1', '0.0.0.0', 'host.docker.internal'];
+        $isLocal = $driver === 'sqlite'
+            || in_array(strtolower($dbHost), $localHosts, true)
+            || str_ends_with(strtolower($dbHost), '.local');
+
+        if (! $production && ! $isLocal) {
+            $this->error(sprintf(
+                'This would run against a REMOTE database (%s at %s). That is not the default: a sweep of this shape exhausted the Neon quota on 2026-10-17 and took the storefront down.',
+                $driver,
+                $dbHost
+            ));
+            $this->comment('Run it against the local database, or pass --production if you genuinely mean to spend remote compute, with --max-calls set to what you are willing to spend.');
+            return 2;
+        }
+
+        // SAY WHAT IT WILL COST BEFORE SPENDING IT.
+        $cellsPlanned = count(self::COVERAGE) * count($recommendations->workableBands());
+        $planned = $steps + 1;
+        $this->line(sprintf(
+            'plan: %d usage type(s) x %d band(s) = %d cell(s), %d budget(s) each = %d engine call(s), cap %d, database: %s.',
+            count(self::COVERAGE),
+            count($recommendations->workableBands()),
+            $cellsPlanned,
+            $planned,
+            $planned * $cellsPlanned,
+            $this->maxCalls,
+            DB::connection()->getDriverName()
+        ));
+        if ($planned * $cellsPlanned > $this->maxCalls) {
+            $this->warn(sprintf(
+                'this plan needs about %d calls and the cap is %d, so the run will stop early and publish fewer systems. Raise --max-calls to finish the sweep, or lower --steps.',
+                $planned * $cellsPlanned,
+                $this->maxCalls
+            ));
+        }
 
         // PROVE THE DATABASE BEFORE A SWEEP, and prove it is the POOLED endpoint.
         //

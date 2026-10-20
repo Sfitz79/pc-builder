@@ -10,13 +10,41 @@ use Illuminate\Console\Command;
  * WHAT THIS IS FOR (Boss, 2026-10-17): "add the catalogue to a csv where i can add
  * images then can post to website/shopify and system builder featured builds".
  *
- * TWO FILES, ON PURPOSE
- * ---------------------
- *   1. premium-catalogue.csv       the working sheet. One row per system, with the
- *                                   IMAGE URL and ALT TEXT columns EMPTY for the
- *                                   Boss to fill in a spreadsheet.
- *   2. shopify-premium-systems.csv Shopify's own product-import format, same rows,
- *                                   ready to upload once the image URLs are in.
+ * FIVE FILES, ON PURPOSE (Boss, 2026-10-19: "add to shopify/whatsapp/facebook/
+ * tiktok shops and my website store" - the website store being the GoDaddy
+ * Websites + Marketing shop at pctechguyonline.com/shop)
+ * ---------------------------------------------
+ *   1. premium-catalogue.csv        the working sheet. One row per system, with the
+ *                                    IMAGE URL and ALT TEXT columns EMPTY for the
+ *                                    Boss to fill in a spreadsheet.
+ *   2. shopify-premium-systems.csv  Shopify's own product-import format, same rows,
+ *                                    ready to upload once the image URLs are in.
+ *   3. meta-premium-systems.csv     Meta's catalog data feed. ONE file feeds
+ *                                    Facebook Shop, Instagram Shop AND the WhatsApp
+ *                                    catalogue - WhatsApp commerce runs off the
+ *                                    same Meta catalog, there is no separate
+ *                                    WhatsApp product file. Format verified against
+ *                                    Meta's published commerce catalog field spec
+ *                                    (id/title/description/availability/condition/
+ *                                    price/link/image_link + brand-or-gtin-or-mpn).
+ *   4. tiktok-premium-systems.csv   a STAGING sheet for TikTok Shop. TikTok does not
+ *                                    accept a universal CSV: since June 2025 each
+ *                                    bulk template is tied to ONE leaf category and
+ *                                    is downloaded inside Seller Center, with the
+ *                                    Category cell a locked dropdown. So this file
+ *                                    carries every value TikTok asks for that we
+ *                                    can truthfully know, and leaves the cells only
+ *                                    the Boss can fill (leaf category, quantity,
+ *                                    package weight/dimensions) EMPTY rather than
+ *                                    inventing them.
+ *   5. godaddy-premium-systems.csv  the GoDaddy Websites + Marketing store at
+ *                                    pctechguyonline.com/shop. A sixth format:
+ *                                    only SKU/Name/Price are required, its SEO
+ *                                    Title / SEO Desc columns are DEPRECATED and
+ *                                    make the import fail if present, and every
+ *                                    row lands HIDDEN so the Boss reviews and
+ *                                    unhides in the store - same draft-first rule
+ *                                    as the Shopify file's Published=FALSE.
  *
  * IMAGES LIVE IN A SIDECAR, NOT IN THE CATALOGUE
  * -----------------------------------------------
@@ -41,7 +69,7 @@ class ExportPremiumCatalogueCsv extends Command
         {--path= : Directory to write the CSVs into (default database/scraped)}
         {--dry-run : Print a preview of the rows, write nothing}';
 
-    protected $description = 'Export the premium catalogue to a fillable CSV and a Shopify import CSV.';
+    protected $description = 'Export the premium catalogue to a fillable working sheet plus Shopify, Meta (Facebook/Instagram/WhatsApp), TikTok and GoDaddy import files.';
 
     public function handle(): int
     {
@@ -142,6 +170,19 @@ class ExportPremiumCatalogueCsv extends Command
         $this->writeShopifyCsv($shopify, $rows, $catalogue);
         $this->info('written: ' . $shopify . ' (upload in Shopify > Products > Import)');
 
+        $meta = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR . 'meta-premium-systems.csv';
+        $this->writeMetaCsv($meta, $rows);
+        $this->info('written: ' . $meta . ' (Commerce Manager > Data sources > Upload - covers Facebook, Instagram AND WhatsApp)');
+
+        $tiktok = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR . 'tiktok-premium-systems.csv';
+        $this->writeTiktokCsv($tiktok, $rows);
+        $this->info('written: ' . $tiktok . ' (staging sheet for the Seller Center bulk template)');
+
+        $godaddy = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR . 'godaddy-premium-systems.csv';
+        $this->writeGoDaddyCsv($godaddy, $rows);
+        $this->info('written: ' . $godaddy . ' (GoDaddy Commerce > Products > Import - pctechguyonline.com/shop)');
+        $this->comment('godaddy: every row imports HIDDEN - review the listings in the store, then unhide.');
+
         return 0;
     }
 
@@ -223,6 +264,225 @@ class ExportPremiumCatalogueCsv extends Command
         $html[] = '</ul>';
         $html[] = '<p>Built, tested and delivered by PCTechGuy. Every system is assembled and stress-tested before it ships.</p>';
         return implode("\n", $html);
+    }
+
+    /**
+     * META'S CATALOG DATA FEED (Facebook Shop, Instagram Shop, WhatsApp catalogue
+     * - one feed serves all three, because WhatsApp commerce reads the same Meta
+     * catalog).
+     *
+     * Format from Meta's published commerce catalog field reference: the required
+     * set is id, title, description, availability, condition, price, link,
+     * image_link plus at least one of brand/gtin/mpn. These are custom-built
+     * systems with no manufacturer GTIN, so brand + MPN carries the identity
+     * (MPN = the stable handle). price is "amount SPACE ISO-4217" with a period
+     * decimal - NOT a currency symbol. description must be plain text (no HTML)
+     * and different from the title. availability/condition are US-English enums
+     * even for a UK catalogue. custom_label_0..4 are the fields ad sets filter
+     * on, so usage type, tier and ref go there for later catalogue sales.
+     *
+     * Rows without an image_url are HELD BACK, not written: Meta rejects items
+     * with a missing or broken image_link, so a feed full of empty image cells
+     * would fail wholesale and bury the real errors. The count held back is
+     * printed instead.
+     */
+    protected function writeMetaCsv(string $path, array $rows): void
+    {
+        $handle = fopen($path, 'wb');
+        if ($handle === false) {
+            $this->error('Could not open ' . $path . ' for writing.');
+            return;
+        }
+        $header = [
+            'id', 'title', 'description', 'availability', 'condition', 'price',
+            'link', 'image_link', 'additional_image_link', 'brand', 'mpn',
+            'google_product_category', 'custom_label_0', 'custom_label_1', 'custom_label_2',
+        ];
+        fputcsv($handle, $header);
+
+        $written = 0;
+        $heldBack = 0;
+        foreach ($rows as $row) {
+            if ($row['image_url'] === '') {
+                $heldBack++;
+                continue;
+            }
+            $gallery = $row['gallery_images'] !== '' ? $row['gallery_images'] : '';
+            fputcsv($handle, [
+                $row['shopify_handle'],
+                $row['product_name'],
+                $this->plainDescription($row),
+                'in stock',
+                'new',
+                // Meta's format: "1094.36 GBP" - amount, space, ISO code. No symbol.
+                $row['complete_price_gbp'] . ' GBP',
+                sprintf('https://pctechguy.app/premium/%s/preset', $row['ref']),
+                $row['image_url'],
+                $gallery,
+                'PCTechGuy',
+                strtoupper($row['shopify_handle']),
+                'Electronics > Computers > Desktop Computers',
+                $row['usage_type'],
+                $row['tier_label'],
+                $row['ref'],
+            ]);
+            $written++;
+        }
+        fclose($handle);
+
+        if ($heldBack > 0) {
+            $this->warn(sprintf(
+                'meta: %d system(s) written, %d HELD BACK with no image_url - Meta rejects items without a working image, so add images and re-export.',
+                $written,
+                $heldBack
+            ));
+        } else {
+            $this->info(sprintf('meta: %d system(s) written.', $written));
+        }
+    }
+
+    /**
+     * TIKTOK SHOP STAGING SHEET, using the column names of the UK Seller Center
+     * bulk-listing template (verified 2026-10-19 against seller-uk.tiktok.com
+     * university article 7753847099885314).
+     *
+     * WHY THIS IS A STAGING SHEET AND NOT A READY UPLOAD: since June 2025 TikTok
+     * binds every bulk template to ONE leaf category, downloaded inside Seller
+     * Center with Category as a locked dropdown - a universal CSV cannot exist,
+     * and shipping one that pretended to would fail at upload. So every value
+     * TikTok asks for that the catalogue genuinely knows is filled here, and the
+     * three cells only the Boss can truthfully fill are left EMPTY rather than
+     * invented:
+     *   - Category            pick the leaf category in the real template
+     *   - Quantity            these are built-to-order; the Boss sets stock policy
+     *   - Package weight/size varies by build; no catalogue field carries it
+     * The workflow: download the template for the chosen category in Seller
+     * Center, then copy this sheet's columns across, then upload.
+     *
+     * TikTok wants text-only descriptions of 500+ characters and prices as bare
+     * numbers (no symbol) - both handled here.
+     */
+    protected function writeTiktokCsv(string $path, array $rows): void
+    {
+        $handle = fopen($path, 'wb');
+        if ($handle === false) {
+            $this->error('Could not open ' . $path . ' for writing.');
+            return;
+        }
+        $header = [
+            'Product Name', 'Product Description', 'Retail Price', 'Quantity',
+            'Seller SKU', 'Main Product Image', 'Product Image 2', 'Product Image 3',
+            'Product Image 4', 'Product Image 5', 'Product Image 6', 'Product Image 7',
+            'Product Image 8', 'Product Image 9',
+            'Package Weight (g)', 'Package Length (cm)', 'Package Width (cm)', 'Package Height (cm)',
+            'Category', 'Brand',
+        ];
+        fputcsv($handle, $header);
+
+        $written = 0;
+        $heldBack = 0;
+        foreach ($rows as $row) {
+            if ($row['image_url'] === '') {
+                $heldBack++;
+                continue;
+            }
+            $gallery = array_values(array_filter(array_map('trim', explode('|', $row['gallery_images']))));
+            fputcsv($handle, [
+                $row['product_name'],
+                $this->plainDescription($row),
+                $row['complete_price_gbp'],
+                '', // Quantity: the Boss sets it. Built-to-order, not invented here.
+                strtoupper($row['shopify_handle']),
+                $row['image_url'],
+                $gallery[0] ?? '', $gallery[1] ?? '', $gallery[2] ?? '', $gallery[3] ?? '',
+                $gallery[4] ?? '', $gallery[5] ?? '', $gallery[6] ?? '', $gallery[7] ?? '',
+                '', '', '', '', // Package weight/length/width/height: no catalogue field carries these.
+                '', // Category: locked dropdown in TikTok's real template; the Boss picks it there.
+                'PCTechGuy',
+            ]);
+            $written++;
+        }
+        fclose($handle);
+
+        if ($heldBack > 0) {
+            $this->warn(sprintf(
+                'tiktok: %d system(s) written, %d HELD BACK with no image_url (Main Product Image is mandatory).',
+                $written,
+                $heldBack
+            ));
+        } else {
+            $this->info(sprintf('tiktok: %d system(s) written.', $written));
+        }
+        $this->comment('tiktok: download the category template in Seller Center (Products > Bulk action), copy these columns across, fill Category / Quantity / package size, then upload.');
+    }
+
+    /**
+     * GODADDY WEBSITES + MARKETING PRODUCT IMPORT - the store at
+     * pctechguyonline.com/shop (format verified 2026-10-19 against GoDaddy help
+     * article 16580, "Format my online store product spreadsheet").
+     *
+     * A fifth format, and a strict one. Only SKU, Name and Price are required,
+     * but two traps:
+     *   - The SEO Title / SEO Desc columns are DEPRECATED and make the whole
+     *     import FAIL if present, so they are never written.
+     *   - Headers must be spelled exactly; extras are ignored, but a misspelling
+     *     of a real column is not. Only the columns we can truthfully fill are
+     *     written at all.
+     *
+     * SKU uses the same handle as Shopify and Meta, uppercased, so one system
+     * keeps one identity on every channel and a re-import overwrites in place
+     * (GoDaddy matches on SKU) rather than duplicating.
+     *
+     * Hidden is TRUE on every row, matching the Shopify file's Published=FALSE:
+     * the feed stages the catalogue, the Boss unhides in the store once he is
+     * happy with the listing. Nothing goes live on his storefront unseen.
+     *
+     * Weight/dimensions and Track Inventory are deliberately absent: these are
+     * built-to-order systems and no catalogue field carries boxing measurements
+     * or stock counts. GoDaddy treats all of those as optional, so leaving them
+     * out is honest and loses nothing. Category uses GoDaddy's own nested form
+     * ("Parent/Child", max 3 levels) and auto-creates on import.
+     *
+     * Image URL takes ONE image per product - extra gallery images are added in
+     * the store UI afterwards. Unlike Meta and TikTok, an empty image is allowed
+     * here, so all 60 rows are written.
+     */
+    protected function writeGoDaddyCsv(string $path, array $rows): void
+    {
+        $handle = fopen($path, 'wb');
+        if ($handle === false) {
+            $this->error('Could not open ' . $path . ' for writing.');
+            return;
+        }
+        fputcsv($handle, ['SKU', 'Name', 'Price', 'Description', 'Category', 'Image URL', 'Hidden']);
+
+        foreach ($rows as $row) {
+            fputcsv($handle, [
+                strtoupper($row['shopify_handle']),
+                $row['product_name'],
+                $row['complete_price_gbp'],
+                $this->plainDescription($row),
+                sprintf('Premium Systems/%s/%s', $row['usage_label'], $row['tier_label']),
+                $row['image_url'],
+                'TRUE',
+            ]);
+        }
+        fclose($handle);
+    }
+
+    /**
+     * One plain-text description for the non-Shopify feeds. Meta requires plain
+     * text (no HTML) that differs from the title; TikTok recommends 500+
+     * characters. The parts line is the honest content either way.
+     */
+    protected function plainDescription(array $row): string
+    {
+        return sprintf(
+            '%s custom PC built and tested by PCTechGuy. Complete system price GBP %s including build, testing and delivery. Inside: %s',
+            $row['usage_label'],
+            $row['complete_price_gbp'],
+            $row['parts_full']
+        );
     }
 
     /**
