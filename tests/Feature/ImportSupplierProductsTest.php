@@ -1,7 +1,7 @@
 <?php
 namespace Tests\Feature;
 
-use App\Models\Product;
+use App\Models\Component;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -10,19 +10,19 @@ class ImportSupplierProductsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_dry_run_does_not_create_products()
+    public function test_dry_run_does_not_create_components()
     {
         Storage::fake('public');
-        $before = Product::count();
+        $before = Component::count();
         $this->artisan('import:supplier-products');
-        $this->assertEquals($before, Product::count());
+        $this->assertEquals($before, Component::count());
     }
 
-    public function test_forced_import_creates_product()
+    public function test_forced_import_creates_component()
     {
         Storage::fake('public');
-        $before = Product::count();
+        $before = Component::count();
         $this->artisan('import:supplier-products', ['--force' => true]);
-        $this->assertGreaterThan($before, Product::count());
+        $this->assertGreaterThan($before, Component::count());
     }
 }
