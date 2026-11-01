@@ -2,6 +2,7 @@
 namespace Tests\Feature;
 
 use App\Models\Component;
+use Database\Seeders\CategorySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -20,6 +21,7 @@ class ImportSupplierProductsTest extends TestCase
 
     public function test_forced_import_creates_component()
     {
+        $this->seed(CategorySeeder::class);
         Storage::fake('public');
         $before = Component::count();
         $this->artisan('import:supplier-products', ['--force' => true]);
