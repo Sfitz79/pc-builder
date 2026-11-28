@@ -36,14 +36,18 @@ try {
     $env:DB_CONNECTION = 'pgsql'
     $env:BYPARR_URL = 'http://localhost:8191/v1'
 
+    $checkpoint = Join-Path $base 'storage\app\private\retailer-feed-scrape\checkpoint.json'
+    $resumeArgs = @()
+    if (Test-Path -LiteralPath $checkpoint) { $resumeArgs += '--resume' }
+
     Push-Location $base
     try {
-        php artisan --env=production.neon prices:export-retailer-feeds --byparr=http://localhost:8191/v1 --no-interaction
-        if ($LASTEXITCODE -ne 0) { throw "Retailer feed export failed with exit code $LASTEXITCODE." }
+        php artisan --env=production.neon prices:scrape-retailer-feeds --byparr=http://localhost:8191/v1 --max-requests=300 @resumeArgs --no-interaction
+        if ($LASTEXITCODE -ne 0) { throw "Retailer feed scrape failed with exit code $LASTEXITCODE." }
     } finally {
         Pop-Location
     }
-    Write-RunLog 'Retailer price feed export completed.'
+    Write-RunLog 'Retailer price feed scrape chunk completed.'
 } catch {
     Write-RunLog "ERROR $($_.Exception.Message)"
     throw
