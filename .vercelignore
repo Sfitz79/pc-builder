@@ -109,3 +109,8 @@
 /database/*.sqlite-journal
 /database/*.bak
 **/*.bak
+
+# Private supplier trade feeds and derived offers
+/Price Feeds/
+/supplier-feed-integration/
+/storage/app/private/

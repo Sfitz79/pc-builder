@@ -46,6 +46,34 @@ class MarkCheckedEvidenceTest extends TestCase
         return $component->fresh();
     }
 
+    private function withSupplierSnapshot(array $offers, callable $callback): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'pctg-supplier-offers-');
+        if ($path === false) {
+            throw new \RuntimeException('Could not create a supplier snapshot fixture.');
+        }
+
+        $previousPath = config('supplier_feeds.snapshot_path');
+
+        try {
+            $written = file_put_contents(
+                $path,
+                json_encode(['offers' => $offers], JSON_THROW_ON_ERROR)
+            );
+            if ($written === false) {
+                throw new \RuntimeException('Could not write a supplier snapshot fixture.');
+            }
+
+            config(['supplier_feeds.snapshot_path' => $path]);
+            $callback();
+        } finally {
+            config(['supplier_feeds.snapshot_path' => $previousPath]);
+            if (is_file($path) && ! unlink($path)) {
+                throw new \RuntimeException('Could not remove the supplier snapshot fixture.');
+            }
+        }
+    }
+
     public function test_source_url_survives_and_evidence_lands_in_specs(): void
     {
         $component = $this->makeComponent(['source_url' => 'https://uk.pcpartpicker.com/product/abc/part']);
@@ -181,5 +209,62 @@ class MarkCheckedEvidenceTest extends TestCase
             $integrity->clean(collect([$unsourced]))->isEmpty(),
             'a row with no source URL is unquotable on any setting'
         );
+    }
+
+    public function test_current_exact_supplier_offers_can_source_a_component_without_a_catalogue_url(): void
+    {
+        config(['price_integrity.enforce_freshness' => false]);
+
+        foreach (['gtin', 'mpn'] as $match) {
+            $component = $this->makeComponent();
+            $offer = [
+                'supplier' => 'westcoast',
+                'price' => 12.34,
+                'stock' => 1,
+                'in_stock' => true,
+                'as_of' => gmdate('c'),
+                'match' => $match,
+            ];
+
+            $this->withSupplierSnapshot(
+                [(string) $component->id => [$offer]],
+                fn () => $this->assertSame(
+                    [(int) $component->id],
+                    app(PriceIntegrityService::class)->clean(collect([$component]))
+                        ->map(fn (Component $model) => (int) $model->id)
+                        ->all()
+                )
+            );
+        }
+    }
+
+    public function test_stale_out_of_stock_and_name_only_offers_do_not_source_a_component(): void
+    {
+        config(['price_integrity.enforce_freshness' => false]);
+
+        $baseOffer = [
+            'supplier' => 'westcoast',
+            'price' => 12.34,
+            'stock' => 1,
+            'in_stock' => true,
+            'as_of' => gmdate('c'),
+            'match' => 'gtin',
+        ];
+        $invalidOffers = [
+            ['as_of' => gmdate('c', time() - 8 * 86400)],
+            ['stock' => 0],
+            ['in_stock' => false],
+            ['match' => 'name'],
+        ];
+
+        foreach ($invalidOffers as $invalid) {
+            $component = $this->makeComponent();
+            $this->withSupplierSnapshot(
+                [(string) $component->id => [array_replace($baseOffer, $invalid)]],
+                fn () => $this->assertTrue(
+                    app(PriceIntegrityService::class)->clean(collect([$component]))->isEmpty()
+                )
+            );
+        }
     }
 }

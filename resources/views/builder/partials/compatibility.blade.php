@@ -5,6 +5,7 @@
     />
 
     <div class="mt-6 space-y-4">
+        <p class="text-sm text-slate-400" x-show="!buildComplete">Choose the required parts. A dash means the check is pending.</p>
 
         <p
             class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200"
@@ -31,47 +32,47 @@
             <span>CPU + Motherboard</span>
             <span
                 class="font-bold"
-                :class="compatibility.cpuMotherboard ? 'text-green-400' : 'text-red-400'"
-                x-text="compatibility.cpuMotherboard ? '✓' : '✕'"
+                :class="compatibilityLabel('cpuMotherboard', ['cpu', 'motherboard']) === '✓' ? 'text-green-400' : 'text-slate-400'"
+                x-text="compatibilityLabel('cpuMotherboard', ['cpu', 'motherboard'])"
             ></span>
         </div>
 
                 <div class="flex justify-between">
             <span>Cooler Mount</span>
-            <span class="font-bold" :class="compatibility.coolerMount ? 'text-green-400' : 'text-red-400'"
-                  x-text="compatibility.coolerMount ? '✓' : '✕'"></span>
+            <span class="font-bold" :class="compatibilityLabel('coolerMount', ['cpu', 'cooler']) === '✓' ? 'text-green-400' : 'text-slate-400'"
+                  x-text="compatibilityLabel('coolerMount', ['cpu', 'cooler'])"></span>
         </div>
 
         <div class="flex justify-between">
             <span>Storage Interface</span>
-            <span class="font-bold" :class="compatibility.storageSupported ? 'text-green-400' : 'text-red-400'"
-                  x-text="compatibility.storageSupported ? '✓' : '✕'"></span>
+            <span class="font-bold" :class="compatibilityLabel('storageSupported', ['storage', 'motherboard']) === '✓' ? 'text-green-400' : 'text-slate-400'"
+                  x-text="compatibilityLabel('storageSupported', ['storage', 'motherboard'])"></span>
         </div>
 
         <div class="flex justify-between">
             <span>GPU PCIe Slot</span>
-            <span class="font-bold" :class="compatibility.pcieSlot ? 'text-green-400' : 'text-red-400'"
-                  x-text="compatibility.pcieSlot ? '✓' : '✕'"></span>
+            <span class="font-bold" :class="compatibilityLabel('pcieSlot', ['gpu', 'motherboard']) === '✓' ? 'text-green-400' : 'text-slate-400'"
+                  x-text="compatibilityLabel('pcieSlot', ['gpu', 'motherboard'])"></span>
         </div>
 
         <div class="flex justify-between">
             <span>Memory Speed</span>
-            <span class="font-bold" :class="compatibility.ramSpeedOptimal ? 'text-green-400' : 'text-red-400'"
-                  x-text="compatibility.ramSpeedOptimal ? '✓' : '✕'"></span>
+            <span class="font-bold" :class="compatibilityLabel('ramSpeedOptimal', ['ram', 'motherboard']) === '✓' ? 'text-green-400' : 'text-slate-400'"
+                  x-text="compatibilityLabel('ramSpeedOptimal', ['ram', 'motherboard'])"></span>
         </div>
 
         <div class="flex justify-between">
             <span>GPU Power Connector</span>
-            <span class="font-bold" :class="compatibility.gpuPowerConnector ? 'text-green-400' : 'text-red-400'"
-                  x-text="compatibility.gpuPowerConnector ? '✓' : '✕'"></span>
+            <span class="font-bold" :class="compatibilityLabel('gpuPowerConnector', ['gpu', 'psu']) === '✓' ? 'text-green-400' : 'text-slate-400'"
+                  x-text="compatibilityLabel('gpuPowerConnector', ['gpu', 'psu'])"></span>
         </div>
 
         <div class="flex justify-between">
             <span>Memory Support</span>
             <span
                 class="font-bold"
-                :class="compatibility.ramSupported ? 'text-green-400' : 'text-red-400'"
-                x-text="compatibility.ramSupported ? '✓' : '✕'"
+                :class="compatibilityLabel('ramSupported', ['ram', 'motherboard']) === '✓' ? 'text-green-400' : 'text-slate-400'"
+                x-text="compatibilityLabel('ramSupported', ['ram', 'motherboard'])"
             ></span>
         </div>
 
@@ -79,8 +80,8 @@
             <span>Power Requirements</span>
             <span
                 class="font-bold"
-                :class="compatibility.powerEnough ? 'text-green-400' : 'text-red-400'"
-                x-text="compatibility.powerEnough ? '✓' : '✕'"
+                :class="compatibilityLabel('powerEnough', ['cpu', 'psu']) === '✓' ? 'text-green-400' : 'text-slate-400'"
+                x-text="compatibilityLabel('powerEnough', ['cpu', 'psu'])"
             ></span>
         </div>
 
@@ -88,8 +89,8 @@
             <span>Case Clearance</span>
             <span
                 class="font-bold"
-                :class="compatibility.gpuClearance ? 'text-green-400' : 'text-red-400'"
-                x-text="compatibility.gpuClearance ? '✓' : '✗'"
+                :class="compatibilityLabel('gpuClearance', ['gpu', 'case']) === '✓' ? 'text-green-400' : 'text-slate-400'"
+                x-text="compatibilityLabel('gpuClearance', ['gpu', 'case'])"
             ></span>
         </div>
 
@@ -105,10 +106,8 @@
             <span>Board Fits Case</span>
             <span
                 class="font-bold"
-                :class="compatibility.formFactorFits ? 'text-green-400' : 'text-red-400'"
-                x-text="!selected.motherboard || !selected.case
-                    ? '—'
-                    : (compatibility.formFactorFits ? '✓' : '✗')"
+                :class="compatibilityLabel('formFactorFits', ['motherboard', 'case']) === '✓' ? 'text-green-400' : 'text-slate-400'"
+                x-text="compatibilityLabel('formFactorFits', ['motherboard', 'case'])"
             ></span>
         </div>
 
@@ -116,13 +115,13 @@
 
     <div
         class="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-300"
-        x-show="(selected.motherboard && selected.case && !compatibility.formFactorFits)
+        x-show="compatibilityStatus === 'verified' && ((selected.motherboard && selected.case && !compatibility.formFactorFits)
             || !compatibility.cpuMotherboard || !compatibility.ramSupported
             || !compatibility.powerEnough || !compatibility.gpuClearance
             || !compatibility.coolerMount || !compatibility.storageSupported
             || !compatibility.pcieSlot || !compatibility.ramSpeedOptimal
             || !compatibility.gpuPowerConnector
-            || compatibility.selectionValid === false"
+            || compatibility.selectionValid === false)"
     >
         <p class="font-semibold">Compatibility Warning</p>
         <p

@@ -123,6 +123,8 @@ window.builderState = (config = {}) => ({
     loadedBuild: null,
 
     livePrice: null,
+    priceStatus: "idle",
+    priceRequestId: 0,
 
     // Set when the store loads a pre-built via ?prebuilt={slug} (deep link
     // from /prebuilts). Drives the on-screen notice so the load is announced
@@ -135,6 +137,12 @@ window.builderState = (config = {}) => ({
     viewportHandle: null,
 
     viewportParts: [],
+
+    viewportExploded: false,
+
+    viewportCaseVisible: true,
+
+    viewportRgbEnabled: true,
 
     rendering3d: false,
 
@@ -479,16 +487,8 @@ bandKey() {
             // a category error the customer would have to work out for
             // themselves, so the wording changes with the segment.
             label: this.isBusiness() ? 'complete system' : this.currentBand().label,
-            message: this.isBusiness()
-                ? 'We have moved your budget to ' + this.money(floor) + ', which is the least a complete brand-new '
-                    + 'system costs us when it comes to us built, tested and covered by our two-year warranty. Below '
-                    + 'that we would have to leave something out - the memory, the proper cooling, or the storage - '
-                    + 'and we would rather be straight with you than hand you a machine we would not put our name on.'
-                : ('We have moved your budget to ' + this.money(floor) + ', which is the least a brand-new '
-                    + this.currentBand().label + ' machine costs when it comes to us fully built, tested and covered '
-                    + 'by our two-year warranty. Below that we would have to leave something out - the memory, the '
-                    + 'proper cooling, or the graphics card - and we would rather be straight with you than hand you '
-                    + 'a PC we would not put our name on.'),
+            message: 'Your budget has been adjusted to ' + this.money(floor)
+                + ', the current starting guide for this category. The generated build may cost more depending on available parts. Review its full price before continuing.',
             hybrid: {
                 available: true,
                 headline: 'Want to spend less?',
@@ -543,7 +543,7 @@ bandKey() {
     },
 
     checkout() {
-        if (!this.buildComplete) {
+        if (!this.checkoutReady) {
             this.showMissingWarning();
             return;
         }
@@ -554,12 +554,27 @@ bandKey() {
 
     missingComponents() {
         return Object.entries(this.selected)
-            .filter(([category, item]) => !item || !item.id)
+            .filter(([category, item]) => !(category === "gpu" && this.integratedGraphics) && (!item || !item.id))
             .map(([category]) => category);
     },
 
     get buildComplete() {
         return this.missingComponents().length === 0;
+    },
+
+    get checkoutReady() {
+        return this.buildComplete && this.compatibilityStatus === 'verified'
+            && this.compatibility.selectionValid === true
+            && Object.values(this.compatibility).every(value => value === true)
+            && this.priceStatus === 'verified' && Number(this.livePrice?.total) > 0;
+    },
+
+    compatibilityLabel(key, categories) {
+        if (categories.some(category => !this.selected[category])) {
+            return this.integratedGraphics && categories.includes('gpu') ? 'N/A' : '—';
+        }
+        if (this.compatibilityStatus !== 'verified') return '—';
+        return this.compatibility[key] === true ? '✓' : '✕';
     },
 
     showMissingWarning() {
@@ -671,6 +686,7 @@ bandKey() {
         this.currentCategory = category;
         this.search = '';
         this.componentModal = true;
+        this.$nextTick(() => document.querySelector('[aria-label=\"Search components\"]')?.focus());
     },
 
     selectComponent(category, component) {
@@ -782,31 +798,26 @@ bandKey() {
     },
 
     async refreshLivePrice() {
-        const components = Object.entries(this.selected)
-            .filter(([category, item]) => item && item.id)
-            .map(([category, item]) => ({ category, id: item.id }));
-
-        if (!components.length) {
-            this.livePrice = null;
-            return;
-        }
-
+        const requestId = ++this.priceRequestId;
+        this.livePrice = null;
+        this.priceStatus = this.buildComplete ? 'checking' : 'idle';
+        if (!this.buildComplete) return;
         try {
             const response = await fetch(this.endpoints.price, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': this.csrfToken(),
-                    'Accept': 'application/json'
-                },
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': this.csrfToken(), 'Accept': 'application/json' },
                 body: JSON.stringify({ selection: this.selected })
             });
-
-            if (!response.ok) return;
-
-            this.livePrice = await response.json();
-        } catch (e) {
-            // Keep the last known price.
+            if (!response.ok) throw new Error('Price unavailable');
+            const price = await response.json();
+            if (requestId !== this.priceRequestId) return;
+            if (!Number.isFinite(Number(price.total)) || Number(price.total) <= 0) throw new Error('Invalid price');
+            this.livePrice = price;
+            this.priceStatus = 'verified';
+        } catch {
+            if (requestId !== this.priceRequestId) return;
+            this.livePrice = null;
+            this.priceStatus = 'error';
         }
     },
 
@@ -894,6 +905,25 @@ bandKey() {
         if (this.viewportHandle) {
             this.viewportHandle.snapshot();
         }
+    },
+
+    setViewportView(view) {
+        this.viewportHandle?.setView(view);
+    },
+
+    toggleViewportExploded() {
+        if (!this.viewportHandle) return;
+        this.viewportExploded = this.viewportHandle.toggleExploded();
+    },
+
+    toggleViewportCase() {
+        if (!this.viewportHandle) return;
+        this.viewportCaseVisible = this.viewportHandle.toggleCase();
+    },
+
+    toggleViewportRgb() {
+        this.viewportRgbEnabled = !this.viewportRgbEnabled;
+        this.viewportHandle?.setRgb(this.viewportRgbEnabled);
     },
 
     renderStorefront() {
@@ -1064,6 +1094,7 @@ bandKey() {
     },
 
     async generateBuild() {
+        if (this.loading) return;
         this.loading = true;
         this.generationError = null;
 
@@ -1496,6 +1527,7 @@ bandKey() {
     },
 
     healthScore() {
+        if (!this.buildComplete || this.compatibilityStatus !== 'verified') return null;
         let score = 0;
         let total = 0;
 
@@ -1513,9 +1545,11 @@ bandKey() {
     },
 
     healthLabel() {
+        if (!this.buildComplete) return 'Choose all required parts to check your build';
+        if (this.compatibilityStatus !== 'verified') return 'Compatibility checks pending';
         const s = this.healthScore();
-        if (s >= 80) return 'Excellent Build Balance';
-        if (s >= 60) return 'Good Build Balance';
+        if (s >= 80) return 'Core compatibility checks passed';
+        if (s >= 60) return 'Review compatibility checks';
         if (s >= 40) return 'Build Needs Attention';
         return 'Build Incomplete';
     }

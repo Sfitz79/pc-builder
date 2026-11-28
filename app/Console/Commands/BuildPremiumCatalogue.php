@@ -3,8 +3,10 @@
 namespace App\Console\Commands;
 
 use App\Models\Component;
+use App\Models\CompatibilityRule;
 use App\Services\AIRecommendationService;
 use App\Services\BuildPricingService;
+use App\Services\CompatibilityService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -53,7 +55,7 @@ class BuildPremiumCatalogue extends Command
     protected $signature = 'premium:catalogue
         {--dry-run : Print what would be written and write nothing}
         {--budget= : Override every price point (debugging only)}
-        {--steps=26 : Budgets to sweep per cell. 27 x 12 cells = 324 engine calls}
+        {--steps=26 : Budget intervals to sweep per cell}
         {--max-calls=60 : HARD CAP on engine calls. A run cannot exceed this}
         {--production : Deliberately run against production Neon instead of the local catalogue}';
 
@@ -98,6 +100,9 @@ class BuildPremiumCatalogue extends Command
     /** @var array<string, Component|null> */
     protected array $nameIndex = [];
 
+    /** @var list<CompatibilityRule> */
+    protected array $compatibilityRules = [];
+
     /**
      * Load the active catalogue into memory, once.
      *
@@ -109,13 +114,17 @@ class BuildPremiumCatalogue extends Command
     protected function warmCatalogueCache(): void
     {
         $started = microtime(true);
-        $components = Component::query()->where('active', true)->get();
+        $components = Component::query()->with('category')->where('active', true)->get();
         foreach ($components as $component) {
             $this->componentCache[(int) $component->id] = $component;
             $categoryId = (int) ($component->category_id ?? 0);
             $this->byCategory[$categoryId][] = $component;
             $this->nameIndex[strtolower(trim((string) $component->name))] = $component;
         }
+        $this->compatibilityRules = CompatibilityRule::query()
+            ->where('active', true)
+            ->get()
+            ->all();
         $this->line(sprintf(
             'catalogue loaded into memory: %d active component(s) in %d categor(y/ies), %d queries in %.2fs.',
             count($components),
@@ -145,7 +154,7 @@ class BuildPremiumCatalogue extends Command
     protected function countCall(): void
     {
         $this->engineCalls++;
-        if ($this->engineCalls >= $this->maxCalls) {
+        if ($this->engineCalls > $this->maxCalls) {
             throw new CatalogGenerationAborted(sprintf(
                 'engine-call cap of %d reached - stopping to protect the database. Raise --max-calls deliberately if you mean it.',
                 $this->maxCalls
@@ -223,7 +232,11 @@ class BuildPremiumCatalogue extends Command
     /** How much headroom above the band floor the ceiling allows, in GPU tiers. */
     protected const GPU_TIER_CEILING_HEADROOM = 1;
 
-    public function handle(AIRecommendationService $recommendations, BuildPricingService $pricing): int
+    public function handle(
+        AIRecommendationService $recommendations,
+        BuildPricingService $pricing,
+        CompatibilityService $compatibility
+    ): int
     {
         $dryRun = (bool) $this->option('dry-run');
         $override = $this->option('budget');
@@ -289,12 +302,17 @@ class BuildPremiumCatalogue extends Command
         // spends it.
         try {
             $activeComponents = Component::query()->where('active', true)->count();
+            $this->warmCatalogueCache();
         } catch (\Throwable $e) {
             $this->error('Cannot reach the catalogue database, so no catalogue can be built: ' . mb_substr($e->getMessage(), 0, 200));
             $this->comment('Fix the connection or wait for the provider, then run this again. Nothing was written.');
             return 2;
         }
         $this->line(sprintf('catalogue: %d active component(s) reachable.', $activeComponents));
+        if ($this->compatibilityRules === []) {
+            $this->error('No active compatibility rules are available; refusing to publish unverified systems.');
+            return 2;
+        }
 
         $bands = $recommendations->workableBands();
         $workloads = config('workloads.workloads');
@@ -351,10 +369,9 @@ class BuildPremiumCatalogue extends Command
                 $candidates = [];
                 $sweepFloor = (float) $band['min'];
                 $sweepCeiling = $bandMaxFor($key);
-                $steps = 26;
                 for ($s = 0; $s <= $steps; $s++) {
                     $budget = $override ? (float) $override : round($sweepFloor + ($sweepCeiling - $sweepFloor) * ($s / $steps), 2);
-                    $candidate = $this->buildOne($recommendations, $pricing, $purpose, $key, $band, $budget, 0, $workloads[$purpose]);
+                    $candidate = $this->buildOne($recommendations, $pricing, $compatibility, $purpose, $key, $band, $budget, 0, $workloads[$purpose]);
                     if ($candidate === null) {
                         continue;
                     }
@@ -380,6 +397,20 @@ class BuildPremiumCatalogue extends Command
                     $index = $take === 1 ? 0 : (int) round($i * (count($pool) - 1) / ($take - 1));
                     $points[] = $pool[$index];
                     $total++;
+                }
+                foreach ($points as $position => $system) {
+                    $ordinal = $position + 1;
+                    $system['ref'] = sprintf('%s-%s-%d', $purpose, $key, $ordinal);
+                    $system['name'] = $this->nameFor(
+                        $purpose,
+                        $band['label'],
+                        $system['cpu'],
+                        $system['gpu'],
+                        $system['ram'],
+                        $system['storage'],
+                        $position
+                    );
+                    $points[$position] = $system;
                 }
                 $cellNotes[] = sprintf('%s/%s: sweep found %d distinct compliant build(s), published %d.', $purpose, $key, count($pool), count($points));
                 if ($take < self::SYSTEMS_PER_CELL) {
@@ -459,6 +490,11 @@ class BuildPremiumCatalogue extends Command
         }
         $this->info(sprintf('%d system(s) across %d cell(s).', $total, count($cells)));
 
+        if ($total === 0) {
+            $this->error('No measured, compliant systems were found; the existing catalogue was left unchanged.');
+            return 2;
+        }
+
         if ($dryRun) {
             $this->comment('dry run: nothing written.');
             return 0;
@@ -491,6 +527,7 @@ class BuildPremiumCatalogue extends Command
     protected function buildOne(
         AIRecommendationService $recommendations,
         BuildPricingService $pricing,
+        CompatibilityService $compatibility,
         string $purpose,
         string $tier,
         array $band,
@@ -498,6 +535,7 @@ class BuildPremiumCatalogue extends Command
         int $index,
         array $workload = []
     ): ?array {
+        $this->countCall();
         try {
             $build = $recommendations->recommend($budget, $purpose, $tier);
         } catch (\Illuminate\Database\QueryException $e) {
@@ -513,6 +551,27 @@ class BuildPremiumCatalogue extends Command
             $this->warn("recommend() threw for {$purpose}/{$tier}: " . $e->getMessage());
             return null;
         }
+        if (($build['complete'] ?? false) !== true) {
+            $this->warn("recommend() returned an incomplete build for {$purpose}/{$tier}; refusing to publish it.");
+            return null;
+        }
+
+        $qualityGate = $build['qualityGate'] ?? null;
+        if (! is_array($qualityGate)
+            || ! ($qualityGate['freshness']['publishable'] ?? false)
+            || ! empty($qualityGate['floorDegradations'])) {
+            $this->warn("quality gate refused {$purpose}/{$tier}; refusing to publish it.");
+            return null;
+        }
+        $blockingIssues = array_values(array_filter(
+            $qualityGate['blockers'] ?? [],
+            fn ($blocker) => ! str_starts_with((string) $blocker, 'This build comes to GBP ')
+        ));
+        if ($blockingIssues !== []) {
+            $this->warn("quality gate refused {$purpose}/{$tier}: " . implode('; ', $blockingIssues));
+            return null;
+        }
+
         $parts = $build['components'] ?? [];
         if (count($parts) < 6) {
             return null; // not a complete system
@@ -525,6 +584,7 @@ class BuildPremiumCatalogue extends Command
         $cpu = null;
         $ram = null;
         $storage = [];
+        $compatibilitySelection = [];
 
         foreach ($parts as $part) {
             $id = $part['id'] ?? null;
@@ -533,15 +593,20 @@ class BuildPremiumCatalogue extends Command
             }
             // Read the LIVE row, never the recommendation's echo of it, so the
             // catalogue carries the truth as of generation time.
-            $component = Component::find($id);
+            $component = $this->componentById((int) $id);
             if (!$component || !$component->active) {
                 $this->warn("component {$id} is not an active catalogue row - refusing to publish it.");
+                return null;
+            }
+            $category = strtolower((string) ($part['category_slug'] ?? $component->category?->slug ?? ''));
+            $compatibilitySelection[$category] = $compatibility->componentSelectionData($component);
+            if ($category === 'case' && ! $recommendations->caseMeetsQualityPolicy($component)) {
+                $this->warn("component {$id} does not meet the case price and PSU-shroud policy - refusing to publish it.");
                 return null;
             }
             $price = (float) $component->price;
             $partsCost += $price;
             $ids[] = (int) $id;
-            $category = strtolower((string) ($part['category_slug'] ?? $component->category?->slug ?? ''));
             $row = [
                 'id' => (int) $id,
                 'slug' => $component->slug,
@@ -558,6 +623,13 @@ class BuildPremiumCatalogue extends Command
                 $ram = $row;
             } elseif (str_contains($row['category'], 'storage') || str_contains($row['category'], 'ssd') || str_contains($row['category'], 'hdd')) {
                 $storage[] = $row;
+            }
+        }
+
+        foreach ($this->compatibilityRules as $rule) {
+            if (! $rule->evaluate($compatibilitySelection)) {
+                $this->warn("{$purpose}/{$tier}: compatibility rule '{$rule->name}' refused this build.");
+                return null;
             }
         }
 
@@ -600,7 +672,7 @@ class BuildPremiumCatalogue extends Command
         // system is refused and the caller retries with more budget.
         $minRam = (int) ($workload['minRamGb'] ?? 0);
         if ($minRam > 0 && $ram) {
-            $ramGb = $this->capacityGb((string) ($ram['name'] . ' ' . json_encode(Component::find($ram['id'])?->specs ?? [])));
+            $ramGb = $this->capacityGb((string) ($ram['name'] . ' ' . json_encode($this->componentById((int) $ram['id'])?->specs ?? [])));
             if ($ramGb > 0 && $ramGb < $minRam) {
                 $this->warn(sprintf(
                     '%s/%s #%d: %s declares a %dGB floor and this system has %dGB - refusing to publish it.',
@@ -615,6 +687,12 @@ class BuildPremiumCatalogue extends Command
             }
         }
 
+        $sourcing = $pricing->sourcedParts($rows);
+        $partsCost = $sourcing['total'];
+        foreach ($rows as &$row) {
+            $row['price'] = (float) ($sourcing['snapshots'][$row['id']] ?? $row['price']);
+        }
+        unset($row);
         $complete = $pricing->completePrice($partsCost);
 
         return [
@@ -624,6 +702,7 @@ class BuildPremiumCatalogue extends Command
             'tier' => $tier,
             'partsCost' => round($partsCost, 2),
             'completePrice' => $complete,
+            'aboveBandMax' => $complete > (float) $band['max'] + 0.01,
             'budgetTarget' => $budget,
             'gpu' => $gpu,
             'cpu' => $cpu,

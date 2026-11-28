@@ -115,7 +115,7 @@ class PremiumCatalogueController extends Controller
                         $dropped++;
                         continue;
                     }
-                    $price = app(BuildPricingService::class)->completePrice($sum);
+                    $price = app(BuildPricingService::class)->completePriceForComponents($parts);
                 } else {
                     $price = (float) ($system['completePrice'] ?? 0);
                     foreach ($system['parts'] ?? [] as $part) {

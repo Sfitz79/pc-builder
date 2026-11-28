@@ -620,6 +620,7 @@ export function mountPcViewport(container, getSelection, callbacks = {}) {
         group.quaternion.setFromRotationMatrix(m);
         group.position.set(part.t?.[0] || 0, part.t?.[1] || 0, part.t?.[2] || 0);
         group.userData.category = part.category;
+        group.userData.origin = group.position.clone();
 
         for (const p of part.meshes || []) {
             const mesh = primitive(p);
@@ -639,11 +640,62 @@ export function mountPcViewport(container, getSelection, callbacks = {}) {
         return root;
     }
 
+    function applyAssemblyView() {
+        if (!buildGroup) return;
+        const bounds = new THREE.Box3().setFromObject(buildGroup);
+        const spread = Math.max(...bounds.getSize(new THREE.Vector3()).toArray()) * 0.14;
+        const directions = {
+            cpu: [0, 1, 0],
+            gpu: [-1, 0, 0.15],
+            ram: [0, 1, 0],
+            cooler: [0, 1, 0],
+            motherboard: [0, 0, -1],
+            storage: [0, 0, -1],
+            psu: [1, 0, -0.25],
+            case_fans: [0, 0, 1],
+        };
+        buildGroup.children.forEach((part) => {
+            const category = part.userData.category;
+            part.position.copy(part.userData.origin || part.position);
+            if (category === 'case') part.visible = caseVisible;
+            if (!exploded || category === 'case' || category === 'cables') return;
+            const direction = directions[category];
+            if (direction) part.position.add(new THREE.Vector3(...direction).multiplyScalar(spread));
+        });
+    }
+
+    function setView(view = 'showcase') {
+        if (!buildGroup) return;
+        const bounds = new THREE.Box3().setFromObject(buildGroup);
+        const size = bounds.getSize(new THREE.Vector3());
+        const target = bounds.getCenter(new THREE.Vector3());
+        const distance = Math.max(size.x, size.y, size.z) * 2.15;
+        const positions = {
+            showcase: [-0.62, 0.3, 0.82],
+            front: [0, 0.06, 1],
+            side: [-1, 0.06, 0],
+            top: [0, 1, 0.06],
+            interior: [-1, 0.04, 0.35],
+        };
+        const direction = positions[view] || positions.showcase;
+        camera.position.copy(target).add(new THREE.Vector3(...direction).normalize().multiplyScalar(distance));
+        controls.target.copy(target);
+        controls.update();
+    }
+
+    function setRgb(enabled) {
+        rgbEnabled = Boolean(enabled);
+        if (!rgbEnabled) rgbMats.forEach((m) => m.emissive.setHex(0x000000));
+    }
+
     // --- Animated state (reset on every assemble) --------------------------
     let lastSignature = null;
     let lastCaseSignature = null;
     let buildGroup = null;
     let rgbPhase = 0;
+    let rgbEnabled = true;
+    let caseVisible = true;
+    let exploded = false;
     const rgbMats = [];          // emissive materials cycled each frame
     const spinBlades = [];       // { group, speed, wobble } fan blade rotors
 
@@ -905,6 +957,7 @@ export function mountPcViewport(container, getSelection, callbacks = {}) {
         const build = buildFromSpec(spec);
         scene.add(build);
         buildGroup = build;
+        applyAssemblyView();
         lastCaseSignature = `${spec.case?.x}x${spec.case?.y}x${spec.case?.z}`;
         frameCamera(spec.case);
         showTrustBadge(spec.trust);
@@ -1397,10 +1450,12 @@ export function mountPcViewport(container, getSelection, callbacks = {}) {
         const dt = Math.min(clock.getDelta(), 0.05);
 
         // Animate RGB: cycle hue through every registered emissive material.
-        rgbPhase = (rgbPhase + dt * 0.10) % 1;
-        for (const m of rgbMats) {
-            if (m && m.emissive) {
-                m.emissive.setHSL((rgbPhase + (m.userData?.rgbOffset || 0)) % 1, 0.9, 0.55);
+        if (rgbEnabled) {
+            rgbPhase = (rgbPhase + dt * 0.10) % 1;
+            for (const m of rgbMats) {
+                if (m && m.emissive) {
+                    m.emissive.setHSL((rgbPhase + (m.userData?.rgbOffset || 0)) % 1, 0.9, 0.55);
+                }
             }
         }
 
@@ -1427,6 +1482,18 @@ export function mountPcViewport(container, getSelection, callbacks = {}) {
         snapshot,
         renderStorefront,
         renderer,
+        setView,
+        setRgb,
+        toggleExploded: () => {
+            exploded = !exploded;
+            applyAssemblyView();
+            return exploded;
+        },
+        toggleCase: () => {
+            caseVisible = !caseVisible;
+            applyAssemblyView();
+            return caseVisible;
+        },
 
         /**
          * True when the scene matches the current selection. Used by the caller

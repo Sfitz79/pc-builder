@@ -12,7 +12,9 @@ namespace Tests\Feature;
 
 use App\Services\CompatibilityCheckerService;
 use App\Services\CompatibilityService;
+use App\Services\AIRecommendationService;
 use App\Models\CompatibilityRule;
+use App\Models\Component;
 use Tests\TestCase;
 
 class CaseFormFactorGateTest extends TestCase
@@ -117,12 +119,78 @@ class CaseFormFactorGateTest extends TestCase
             'motherboard' => ['specs' => ['form_factor' => 'ATX']],
         ]), 'an empty case acceptance list must NOT be reported as a fit');
 
+        $this->assertTrue($m->invoke($rule, [
+            'case' => ['specs' => ['supported_form_factors' => 'ATX, micro ATX, Mini-ITX']],
+            'motherboard' => ['specs' => ['form_factor' => 'micro ATX']],
+        ]), 'a verified comma-delimited list must normalize and match');
+
+        $this->assertFalse($m->invoke($rule, [
+            'case' => ['specs' => ['supported_form_factors' => 'unknown form factor']],
+            'motherboard' => ['specs' => ['form_factor' => 'ATX']],
+        ]), 'an unparseable case acceptance list must fail closed');
+
         // A board with no case chosen at all cannot be judged either way, so the
         // rule stays out of the way - that is the vacuous case, not the
         // fail-open one.
         $this->assertTrue($m->invoke($rule, [
             'motherboard' => ['specs' => ['form_factor' => 'ATX']],
         ]), 'no case selected yet: rule does not apply');
+    }
+
+    public function test_clearance_normalizes_units_and_fails_closed_on_unknown_dimensions(): void
+    {
+        $rule = new CompatibilityRule([
+            'category' => 'clearance',
+            'active' => true,
+        ]);
+        $method = new \ReflectionMethod($rule, 'evaluateClearance');
+        $method->setAccessible(true);
+
+        $this->assertTrue($method->invoke($rule, [
+            'gpu' => ['id' => 1, 'specs' => ['length' => '268.3 mm']],
+            'case' => ['id' => 2, 'specs' => ['max_gpu_length' => '28 cm']],
+        ]), '268.3 mm must fit inside a 28 cm case limit');
+
+        $this->assertTrue($method->invoke($rule, [
+            'gpu' => ['specs' => ['length' => '304 mm']],
+            'case' => ['specs' => ['max_gpu_length' => '44 cm']],
+        ]), '304 mm must fit inside a 44 cm case limit');
+
+        $this->assertFalse($method->invoke($rule, [
+            'gpu' => ['specs' => ['length' => '312 mm']],
+            'case' => ['specs' => ['max_gpu_length' => '28 cm']],
+        ]), 'a GPU longer than the case limit must be rejected');
+
+        $this->assertFalse($method->invoke($rule, [
+            'gpu' => ['specs' => []],
+            'case' => ['specs' => ['max_gpu_length' => '28 cm']],
+        ]), 'unknown dimensions must fail closed');
+    }
+
+    public function test_recommendations_only_pair_cases_with_verified_gpu_and_board_fit(): void
+    {
+        $service = app(AIRecommendationService::class);
+        $method = new \ReflectionMethod($service, 'caseFitsComponents');
+        $method->setAccessible(true);
+
+        $gpu = new Component(['specs' => ['length' => '268.3 mm']]);
+        $board = new Component(['specs' => ['form_factor' => 'micro ATX']]);
+        $case = new Component(['specs' => [
+            'max_gpu_length' => '28 cm',
+            'supported_form_factors' => 'ATX, micro ATX, Mini-ITX',
+        ]]);
+        $tooSmallCase = new Component(['specs' => [
+            'max_gpu_length' => '25 cm',
+            'supported_form_factors' => 'ATX, micro ATX, Mini-ITX',
+        ]]);
+        $wrongBoardCase = new Component(['specs' => [
+            'max_gpu_length' => '28 cm',
+            'supported_form_factors' => ['Mini-ITX'],
+        ]]);
+
+        $this->assertTrue($method->invoke($service, $case, $gpu, $board));
+        $this->assertFalse($method->invoke($service, $tooSmallCase, $gpu, $board));
+        $this->assertFalse($method->invoke($service, $wrongBoardCase, $gpu, $board));
     }
 
     /**

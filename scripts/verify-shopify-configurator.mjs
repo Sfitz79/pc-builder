@@ -1,0 +1,14 @@
+﻿import assert from 'node:assert/strict';
+import {sealQuote,openQuote,checkoutConfiguration,allowOrigin,rateAllowed,CREATE_CONFIGURATION_MUTATION} from '../commerce/shopify-configurator.mjs';
+const key='test-only-signing-key-not-a-credential',now=Date.now(),payload={productId:'gid://shopify/Product/1',productUpdatedAt:'2026-11-04T00:00:00Z',selection:{cpu:{id:1}},price:'2050.00',signature:'test-signature',expiresAt:now+60000};
+const token=sealQuote(payload,key);assert.deepEqual(openQuote(token,key,now),payload);assert.throws(()=>openQuote(token+'x',key,now),/invalid/);assert.throws(()=>openQuote(token,key,now+120000),/expired/);assert.throws(()=>openQuote(sealQuote({...payload,price:'1.00'},'different-key'),key,now),/invalid/);
+assert(allowOrigin('https://u6wauz-py.myshopify.com'));assert(!allowOrigin('https://u6wauz-py.myshopify.com.evil.test'));assert(!allowOrigin('http://localhost:3000'));
+for(let i=0;i<6;i++)assert(rateAllowed('unit-test-only','checkout',now));assert(!rateAllowed('unit-test-only','checkout',now));
+process.env.SHOPIFY_CUSTOM_CHECKOUT_PRODUCT_ID='gid://shopify/Product/999';
+const checked={selection:payload.selection,parts:[{category:'cpu',id:1,name:'Verified CPU'}],signature:payload.signature,price:payload.price,source:'https://pctechguy.app',pricedAt:new Date(now).toISOString()};let writes=0;
+const query=async(q,v)=>{if(q.includes('ConfigurationVariant'))return {productVariants:{nodes:[]}};if(q.includes('CustomCheckoutProduct'))return {product:{id:process.env.SHOPIFY_CUSTOM_CHECKOUT_PRODUCT_ID,status:'UNLISTED',tags:['pctg-custom-checkout'],variantsCount:{count:1},options:[{id:'option1',name:'Configuration'}]}};if(q===CREATE_CONFIGURATION_MUTATION){writes++;assert.equal(v.variants[0].price,'2050.00');assert.equal(JSON.parse(v.variants[0].metafields[0].value).parts[0].name,'Verified CPU');return {productVariantsBulkCreate:{productVariants:[{id:'gid://shopify/ProductVariant/55',sku:v.variants[0].inventoryItem.sku,price:'2050.00'}],userErrors:[]}};}throw Error('Unexpected operation');};
+const deps={key,query,getBase:async()=>({id:payload.productId,updatedAt:payload.productUpdatedAt}),quote:async()=>checked};
+const result=await checkoutConfiguration(token,deps);assert.equal(result.variantId,'55');assert.equal(writes,1);
+await assert.rejects(checkoutConfiguration(token,{...deps,quote:async()=>({...checked,price:'2060.00'})}),/price changed/);assert.equal(writes,1);
+await assert.rejects(checkoutConfiguration(token,{...deps,getBase:async()=>({updatedAt:'newer'})}),/base system changed/);assert.equal(writes,1);
+console.log('PASS: signed quote tampering and expiry, exact-origin guard, checkout rate limit, server-priced immutable configuration, changed-price and changed-system guards. No Shopify writes.');

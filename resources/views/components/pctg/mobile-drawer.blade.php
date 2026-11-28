@@ -23,6 +23,11 @@
         "
     >
         <div class="p-6">
+            <a
+                href="https://pctechguyonline.myshopify.com/collections/all"
+                class="mb-6 block rounded-lg bg-white/5 px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+            >PC Catalogue</a>
+
             <h2 class="mb-4 text-xl font-bold">Components</h2>
 
             <div class="space-y-3">

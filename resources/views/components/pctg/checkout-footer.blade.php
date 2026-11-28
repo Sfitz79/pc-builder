@@ -35,7 +35,7 @@
                 {{-- Literal em dash character, not the '&mdash;' entity. Rendered
                      through {{ }}, an entity becomes '&amp;mdash;' and the
                      customer sees the raw text. Same bug as metrics-bar. --}}
-                <p class="text-2xl font-bold">{{ $buildTotal ?? '—' }}</p>
+                <p class="text-2xl font-bold" x-text="livePrice ? Number(livePrice.total).toLocaleString('en-GB', {style: 'currency', currency: 'GBP'}) : '—'"></p>
             @endif
         </div>
 
@@ -43,12 +43,14 @@
 @if ($live)
                 Built &amp; tested in the UK &middot; UK delivery included &middot; Two-year warranty
             @else
-                Build ready &middot; UK delivery included &middot; Two-year warranty
+                <span x-text="checkoutReady ? 'Ready to review at checkout' : 'Select your parts to get a complete quote'"></span>
             @endif
         </div>
 
-        <x-pctg.button :href="$href">
-            Checkout
-        </x-pctg.button>
+        @if ($live)
+            <x-pctg.button :href="$href">Checkout</x-pctg.button>
+        @else
+            <x-pctg.button type="button" @click="checkout()" x-bind:disabled="!checkoutReady" class="disabled:opacity-50 disabled:cursor-not-allowed">Checkout</x-pctg.button>
+        @endif
     </div>
 </footer>

@@ -9,7 +9,7 @@
 @extends('layouts.seo')
 
 @section('title', 'Premium gaming systems | PCTechGuy')
-@section('description', 'Premium custom gaming PCs from PCTechGuy: five systems in each resolution tier for gaming, e-gamer, streaming and content creation. Real parts, one complete price.')
+@section('description', 'Premium custom gaming PCs from PCTechGuy: up to five systems in each resolution tier for gaming, e-gamer, streaming and content creation. Real parts, one complete price.')
 
 @section('content')
 <div class="mx-auto max-w-7xl px-4 py-10">
@@ -17,7 +17,7 @@
     <header class="mb-8">
         <h1 class="text-3xl font-bold text-white mb-2">Premium Systems</h1>
         <p class="text-slate-400 max-w-3xl">
-            Five systems in every resolution tier, for every way you play. Every machine is assembled
+            Up to five systems in every resolution tier, for every way you play. Every machine is assembled
             from parts we actually stock, priced as one complete system, and built and tested before it ships.
         </p>
     </header>

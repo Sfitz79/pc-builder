@@ -77,14 +77,14 @@
             <x-pctg.card class="p-6">
                 <h2 class="font-display text-lg font-bold text-white">Compatibility</h2>
                 <p class="mt-1 text-sm text-pctg-text-secondary">Every PCTG build is verified before it is locked in.</p>
-                <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2" x-show="$store.checkout.hasOrder" x-cloak>
                     <div class="flex items-center gap-3 rounded-2xl border border-white/5 bg-pctg-elevated/60 p-4">
                         <x-pctg.icon name="shield-check" class="h-5 w-5 shrink-0 text-pctg-success" />
                         <p class="text-sm text-pctg-text-secondary">Socket, wattage and clearance checks passed</p>
                     </div>
                     <div class="flex items-center gap-3 rounded-2xl border border-white/5 bg-pctg-elevated/60 p-4">
                         <x-pctg.icon name="gauge" class="h-5 w-5 shrink-0 text-pctg-warning" />
-                        <p class="text-sm text-pctg-text-secondary">Performance estimated for your resolution</p>
+                        <p class="text-sm text-pctg-text-secondary">Review the exact component specification before payment</p>
                     </div>
                 </div>
             </x-pctg.card>
@@ -98,14 +98,7 @@
                     <p class="mt-1 text-sm text-pctg-text-secondary">Includes build, burn test, cable management, delivery &amp; warranty</p>
                 </div>
 
-                <div
-                    class="flex items-center justify-between rounded-xl bg-sky-500/10 p-3 text-sm text-sky-200"
-                    x-cloak
-                    x-show="$store.checkout.amount"
-                >
-                    <span>or 3 interest-free payments of</span>
-                    <span class="font-bold text-white" x-text="$store.checkout.amount ? $store.checkout.money($store.checkout.amount.total / 3) : ''"></span>
-                </div>
+                <p class="text-xs text-pctg-text-secondary">Available payment options are shown on the payment page.</p>
 
                 <dl class="space-y-2 text-sm">
                     {{-- Delivery is folded into the single price (Simon's directive
@@ -123,7 +116,7 @@
                     </a>
                 </template>
 
-                <template x-if="!$store.checkout.paid">
+                <template x-if="!$store.checkout.paid &amp;&amp; $store.checkout.hasOrder &amp;&amp; !$store.checkout.creating">
                     <a :href="'/builder/checkout/payment?order=' + ($store.checkout.order ? $store.checkout.order.order_id : '')" class="inline-flex items-center gap-2 px-8 py-4 text-lg pctg-button power-pulse">
                         <x-pctg.icon name="credit-card" class="h-5 w-5" /> Continue to payment
                     </a>

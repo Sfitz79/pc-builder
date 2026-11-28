@@ -128,6 +128,10 @@ class ExportPremiumCatalogueCsv extends Command
                     'gpu_tier' => $system['gpu']['performanceTier'] ?? '',
                     'ram' => $system['ram']['name'] ?? '',
                     'storage' => implode(' + ', array_column($system['storage'] ?? [], 'name')),
+                    'psu' => $this->componentNamesFor($system, ['psu']),
+                    'case' => $this->componentNamesFor($system, ['case']),
+                    'motherboard' => $this->componentNamesFor($system, ['motherboard']),
+                    'cooler' => $this->componentNamesFor($system, ['cooler']),
                     'parts_full' => $this->partsLine($system),
                     'component_ids' => implode(' ', $system['componentIds']),
                     // THE BOSS'S COLUMNS.
@@ -196,6 +200,20 @@ class ExportPremiumCatalogueCsv extends Command
         return implode(' | ', $lines);
     }
 
+    protected function componentNamesFor(array $system, array $categories): string
+    {
+        $names = [];
+        $categories = array_map('strtolower', $categories);
+
+        foreach ($system['parts'] ?? [] as $part) {
+            if (in_array(strtolower((string) ($part['category'] ?? '')), $categories, true)) {
+                $names[] = (string) ($part['name'] ?? '');
+            }
+        }
+
+        return implode(' + ', array_filter($names));
+    }
+
     protected function handleFor(array $system): string
     {
         $usage = ['gaming' => 'gaming', 'egaming' => 'egaming', 'streaming' => 'streaming', 'creation' => 'creator'][$system['usageType']] ?? 'system';
@@ -254,7 +272,7 @@ class ExportPremiumCatalogueCsv extends Command
 
     protected function shopifyBody(array $row): string
     {
-        $parts = array_filter(array_map('trim', explode('|', $row['parts_full'])));
+        $parts = array_filter(array_map('trim', explode('|', $this->partsDescription($row))));
         $html = [];
         $html[] = sprintf('<p><strong>%s</strong> &mdash; %s, complete system price <strong>&pound;%s</strong>.</p>', $row['product_name'], $row['usage_label'], $row['complete_price_gbp']);
         $html[] = '<h3>What is inside</h3><ul>';
@@ -262,8 +280,22 @@ class ExportPremiumCatalogueCsv extends Command
             $html[] = '<li>' . htmlspecialchars($part, ENT_QUOTES) . '</li>';
         }
         $html[] = '</ul>';
-        $html[] = '<p>Built, tested and delivered by PCTechGuy. Every system is assembled and stress-tested before it ships.</p>';
+        $html[] = '<p>Assembled and stress-tested by PCTechGuy before delivery.</p>';
+        if (filled($row['image_url'] ?? null)) {
+            $html[] = '<p>The product image is an AI-generated illustrative concept, not a photograph of the assembled system; actual component appearance may vary.</p>';
+        }
         return implode("\n", $html);
+    }
+
+    protected function partsDescription(array $row): string
+    {
+        $parts = array_filter(array_map('trim', explode('|', $row['parts_full'])));
+        $parts = array_map(
+            fn ($part) => preg_replace('/\s+\(GBP [\d,]+\.\d{2}\)$/', '', $part),
+            $parts
+        );
+
+        return implode(' | ', $parts);
     }
 
     /**
@@ -478,10 +510,13 @@ class ExportPremiumCatalogueCsv extends Command
     protected function plainDescription(array $row): string
     {
         return sprintf(
-            '%s custom PC built and tested by PCTechGuy. Complete system price GBP %s including build, testing and delivery. Inside: %s',
+            '%s custom PC assembled and tested by PCTechGuy before delivery. Complete system price GBP %s including build, testing and delivery. Inside: %s%s',
             $row['usage_label'],
             $row['complete_price_gbp'],
-            $row['parts_full']
+            $this->partsDescription($row),
+            filled($row['image_url'] ?? null)
+                ? ' Product image is an AI-generated illustrative concept, not a photograph; actual component appearance may vary.'
+                : ''
         );
     }
 

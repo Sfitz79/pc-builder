@@ -70,7 +70,10 @@ class BuildPreviewController extends Controller
 
         // Cache key is the SET of parts, so changing any part gives a correct new render
         // and re-opening the same build costs nothing.
-        $key = substr(hash('sha256', json_encode(array_map(
+        $providerKey = trim((string) config('services.openai.api_key')) !== ''
+            ? 'openai:'.(string) config('services.openai.image_model')
+            : 'grok';
+        $key = substr(hash('sha256', $providerKey.'|'.json_encode(array_map(
             fn ($k, $v) => "$k=$v",
             array_keys($parts),
             $parts
@@ -80,6 +83,15 @@ class BuildPreviewController extends Controller
         if ($cached) {
             return response()->json(['preview' => $cached, 'cached' => true, 'parts' => $parts]);
         }
+
+        $prompt = $this->buildPrompt($parts);
+        $openAiKey = trim((string) config('services.openai.api_key'));
+
+        if ($openAiKey !== '') {
+            return $this->generateWithOpenAi($openAiKey, $prompt, $parts);
+        }
+
+        Log::warning('[builder-preview] OpenAI image key is not configured; using the Aigen Studio fallback.');
 
         $aigen = rtrim((string) config('aigenstudio.aigenUrl'), '/');
         $mediaToken = trim((string) config('aigenstudio.mediaToken'));
@@ -97,8 +109,6 @@ class BuildPreviewController extends Controller
                 'configured' => false,
             ], 503);
         }
-
-        $prompt = $this->buildPrompt($parts);
 
         try {
             $res = Http::withToken($mediaToken)->timeout(180)->post($aigen.'/api/generate-media', [
@@ -134,6 +144,59 @@ class BuildPreviewController extends Controller
             'preview' => $preview,
             'provider' => 'grok',
             'model' => 'grok-imagine-image-2.0',
+            'fallback' => true,
+            'note' => 'OpenAI is not configured, so this preview used the Aigen Studio fallback. It is a generated visual, not a photograph of your actual machine.',
+        ]);
+    }
+
+    private function generateWithOpenAi(string $apiKey, string $prompt, array $parts): JsonResponse
+    {
+        $model = trim((string) config('services.openai.image_model')) ?: 'gpt-image-2.5-sunburst';
+        $identity = auth()->id() ? 'user:'.auth()->id() : 'session:'.request()->session()->getId();
+        $safetyIdentifier = hash_hmac('sha256', $identity, (string) config('app.key'));
+
+        try {
+            $response = Http::withToken($apiKey)->timeout(180)->post('https://api.openai.com/v1/images/generations', [
+                'model' => $model,
+                'prompt' => $prompt,
+                'n' => 1,
+                'size' => '1536x1024',
+                'quality' => 'high',
+                'output_format' => 'jpeg',
+                'output_compression' => 90,
+                'safety_identifier' => $safetyIdentifier,
+            ]);
+        } catch (\Throwable $exception) {
+            Log::warning('[builder-preview] OpenAI image request failed', ['error' => $exception->getMessage()]);
+
+            return response()->json(['error' => 'Could not reach OpenAI image generation. Check the server network and try again.'], 502);
+        }
+
+        if (! $response->successful()) {
+            Log::warning('[builder-preview] OpenAI rejected image generation', [
+                'status' => $response->status(),
+                'request_id' => $response->header('x-request-id'),
+            ]);
+
+            return response()->json([
+                'error' => 'OpenAI image generation failed (HTTP '.$response->status().'). Check the API key, billing, and image-model access.',
+            ], 502);
+        }
+
+        $encoded = $response->json('data.0.b64_json');
+        if (! is_string($encoded) || $encoded === '' || base64_decode($encoded, true) === false) {
+            Log::warning('[builder-preview] OpenAI response contained no valid base64 image', [
+                'request_id' => $response->header('x-request-id'),
+            ]);
+
+            return response()->json(['error' => 'OpenAI did not return a usable image. Please try again.'], 502);
+        }
+
+        return response()->json([
+            'preview' => 'data:image/jpeg;base64,'.$encoded,
+            'provider' => 'openai',
+            'model' => $model,
+            'parts' => $parts,
             'note' => 'A generated visual of your selected specification. It is not a photograph of your actual machine.',
         ]);
     }

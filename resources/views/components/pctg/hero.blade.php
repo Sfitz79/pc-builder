@@ -20,7 +20,7 @@
     <div class="absolute right-0 top-0 h-96 w-96 rounded-full bg-red-600/10 blur-[140px]" aria-hidden="true">
     </div>
 
-    <div class="pointer-events-none absolute -right-8 top-4 hidden w-[32rem] max-w-[55%] select-none lg:block">
+    <div class="pctg-builder-art pointer-events-none select-none">
         <img
             src="{{ asset('img/hero/pc-hero-src.png') }}"
             alt="A custom PCTG gaming PC: a black mid-tower with a tempered glass side panel and red RGB fans lit inside."
@@ -33,5 +33,5 @@
         >
     </div>
 
-    {{ $slot }}
+    <div class="pctg-hero-content">{{ $slot }}</div>
 </div>

@@ -1,7 +1,7 @@
 <x-pctg.card>
 
     <x-pctg.section-heading
-        title="Upgrade Path to Ideal"
+        title="Compare Configurations"
     />
 
     <template x-if="aiIdealBuild">
@@ -13,19 +13,19 @@
                         <div class="flex justify-between gap-3">
                             <div class="min-w-0">
                                 <p class="text-xs uppercase text-slate-500" x-text="category"></p>
-                                <p class="truncate text-sm">
-                                    Upgrade to
+                                <p class="pctg-component-name text-sm">
+                                    Alternative:
                                     <span class="font-semibold text-white" x-text="ideal.name"></span>
                                 </p>
                             </div>
-                            <x-pctg.badge variant="secondary" class="shrink-0">Upgrade</x-pctg.badge>
+                            <x-pctg.badge variant="secondary" class="shrink-0">Compare</x-pctg.badge>
                         </div>
                     </div>
                 </template>
             </template>
 
             <template x-if="allIdealApplied()">
-                <p class="text-sm text-emerald-400">You're already running the ideal build.</p>
+                <p class="text-sm text-emerald-400">This alternative matches your current selection.</p>
             </template>
 
         </div>
@@ -34,7 +34,7 @@
     <template x-if="!aiIdealBuild">
         <div class="mt-6">
             <p class="text-sm text-slate-400">
-                Generate a build to see how you can push it to the latest gen.
+                Generate a build to compare another component selection.
             </p>
         </div>
     </template>

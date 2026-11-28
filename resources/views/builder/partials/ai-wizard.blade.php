@@ -308,7 +308,7 @@
             </div>
 
             <div class="flex items-end">
-                <x-pctg.button @click="generateBuild()" class="w-full">
+                <x-pctg.button @click="generateBuild()" x-bind:disabled="loading" class="w-full">
                     <span x-show="!loading">Generate Business Build</span>
                     <span x-show="loading">Generating…</span>
                 </x-pctg.button>
@@ -355,7 +355,7 @@
         <button
             class="pctg-card-hover text-center"
             :class="purpose === 'gaming' ? 'ring-2 ring-red-500/70 border-red-500/70' : ''"
-            @click="purpose = 'gaming'"
+            @click="purpose = 'gaming'" :aria-pressed="purpose === 'gaming'"
         >
             <span x-show="purpose === 'gaming'" x-cloak class="mr-1 text-red-500">✓</span>🎮 Gaming
         </button>
@@ -363,7 +363,7 @@
         <button
             class="pctg-card-hover text-center"
             :class="purpose === 'streaming' ? 'ring-2 ring-red-500/70 border-red-500/70' : ''"
-            @click="purpose = 'streaming'"
+            @click="purpose = 'streaming'" :aria-pressed="purpose === 'streaming'"
         >
             <span x-show="purpose === 'streaming'" x-cloak class="mr-1 text-red-500">✓</span>🎥 Streaming
         </button>
@@ -371,7 +371,7 @@
         <button
             class="pctg-card-hover text-center"
             :class="purpose === 'creation' ? 'ring-2 ring-red-500/70 border-red-500/70' : ''"
-            @click="purpose = 'creation'"
+            @click="purpose = 'creation'" :aria-pressed="purpose === 'creation'"
         >
             <span x-show="purpose === 'creation'" x-cloak class="mr-1 text-red-500">✓</span>🎨 Content Creation
         </button>
@@ -379,7 +379,7 @@
         <button
             class="pctg-card-hover text-center"
             :class="purpose === 'ai' ? 'ring-2 ring-red-500/70 border-red-500/70' : ''"
-            @click="purpose = 'ai'"
+            @click="purpose = 'ai'" :aria-pressed="purpose === 'ai'"
         >
             <span x-show="purpose === 'ai'" x-cloak class="mr-1 text-red-500">✓</span>🤖 AI Development
         </button>
@@ -415,7 +415,7 @@
                 class="mt-3 w-full accent-red-500"
                 aria-label="Build budget slider"
                 :min="budgetFloor()"
-                :max="currentBand().max"
+                :max="Math.max(currentBand().max, Number(budget) || 0)"
                 step="10"
                 :value="budget < budgetFloor() ? budgetFloor() : budget"
                 @input="budget = Number($event.target.value); applyBudgetFloor();"
@@ -423,7 +423,7 @@
 
             <div class="mt-1 flex items-center justify-between text-xs text-slate-400">
                 <span x-text="money(budgetFloor())"></span>
-                <span x-text="money(currentBand().max)"></span>
+                <span x-text="money(Math.max(currentBand().max, Number(budget) || 0))"></span>
             </div>
         </div>
 
@@ -445,7 +445,7 @@
         </div>
 
         <div class="flex items-end">
-            <x-pctg.button @click="generateBuild()" class="w-full">
+            <x-pctg.button @click="generateBuild()" x-bind:disabled="loading" class="w-full">
                 <span x-show="!loading">Generate AI Build</span>
                 <span x-show="loading">Generating…</span>
             </x-pctg.button>

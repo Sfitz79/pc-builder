@@ -57,6 +57,10 @@ class PriceIntegrityService
     /** A price is publishable for 7 days; after that it must be re-verified. */
     public const FRESH_DAYS = 7;
 
+    private ?array $supplierOfferSnapshot = null;
+
+    private ?SupplierSourcingService $supplierSourcing = null;
+
     /**
      * Should unverified prices be withheld from customer-facing build pools?
      *
@@ -314,9 +318,7 @@ class PriceIntegrityService
                 return true;
             }
 
-            $source = trim((string) $component->source_url);
-
-            if ($source === '') {
+            if (trim((string) $component->source_url) === '' && ! $this->hasCurrentSupplierEvidence($component)) {
                 return true;
             }
 
@@ -340,6 +342,23 @@ class PriceIntegrityService
             // so the gate still removes known-bad prices without emptying the shop.
             return $enforce && ! $this->freshness($component)['fresh'];
         });
+    }
+
+    private function hasCurrentSupplierEvidence(Component $component): bool
+    {
+        $this->supplierSourcing ??= app(SupplierSourcingService::class);
+        $this->supplierOfferSnapshot ??= $this->supplierSourcing->storedOffers();
+
+        $id = (int) $component->id;
+        $quote = $this->supplierSourcing->quote(
+            [$id => ['id' => $id, 'price' => (float) $component->price]],
+            $this->supplierOfferSnapshot
+        );
+        $offer = $quote['selected'][$id] ?? null;
+
+        return is_array($offer)
+            && in_array($offer['supplier'] ?? null, SupplierFeedService::SUPPLIERS, true)
+            && in_array($offer['match'] ?? null, ['gtin', 'mpn'], true);
     }
 
     /**

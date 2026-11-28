@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import './builder';
+import './product-image-preview';
 import './checkout';
 import './pctg-intro';
 import './pctg-page-reveal';

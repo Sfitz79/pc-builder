@@ -132,10 +132,21 @@ class CompatibilityRule extends Model
             return true;
         }
 
-        $gpuLength = (int) ($gpu['specs']['length'] ?? $gpu['length'] ?? 0);
-        $caseMaxLength = (int) ($case['specs']['max_gpu_length'] ?? $case['max_gpu_length'] ?? 0);
+        $gpuLength = $this->dimensionMillimeters($gpu['specs']['length'] ?? $gpu['length'] ?? null);
+        $caseMaxLength = $this->dimensionMillimeters($case['specs']['max_gpu_length'] ?? $case['max_gpu_length'] ?? null);
 
-        return $gpuLength === 0 || $caseMaxLength === 0 || $gpuLength <= $caseMaxLength;
+        if ($gpuLength === null || $caseMaxLength === null) {
+            \Illuminate\Support\Facades\Log::warning('compatibility.clearance.unknown', [
+                'gpu_id' => $gpu['id'] ?? null,
+                'gpu_name' => $gpu['name'] ?? null,
+                'case_id' => $case['id'] ?? null,
+                'case_name' => $case['name'] ?? null,
+            ]);
+
+            return false;
+        }
+
+        return $gpuLength <= $caseMaxLength;
     }
 
     protected function evaluateCoolerMount(array $selection): bool
@@ -166,8 +177,17 @@ class CompatibilityRule extends Model
             return true;
         }
 
-        $boardFormFactor = $board['specs']['form_factor'] ?? $board['form_factor'] ?? '';
-        $caseFormFactors = $case['specs']['supported_form_factors'] ?? [];
+        $boardFormFactor = $this->canonicalFormFactor(
+            $board['specs']['form_factor'] ?? $board['form_factor'] ?? null
+        );
+        $rawCaseFormFactors = $case['specs']['supported_form_factors'] ?? null;
+        $caseFormFactors = is_array($rawCaseFormFactors)
+            ? $rawCaseFormFactors
+            : (is_string($rawCaseFormFactors) ? preg_split('/[,;|]/', $rawCaseFormFactors) : []);
+        $caseFormFactors = array_values(array_filter(array_map(
+            fn ($formFactor) => $this->canonicalFormFactor($formFactor),
+            is_array($caseFormFactors) ? $caseFormFactors : []
+        )));
 
         // FAIL CLOSED, and name what is missing.
         //
@@ -185,19 +205,62 @@ class CompatibilityRule extends Model
         // The log line exists because a silent block looks identical to a
         // correct block from the customer's side. Rule 5: a fallback that
         // changes the outcome has to announce itself.
-        if ($boardFormFactor === '' || empty($caseFormFactors)) {
+        if ($boardFormFactor === null || $caseFormFactors === []) {
             \Illuminate\Support\Facades\Log::warning('compatibility.form_factor.unknown', [
                 'board_id' => $board['id'] ?? null,
                 'board_name' => $board['name'] ?? null,
                 'case_id' => $case['id'] ?? null,
                 'case_name' => $case['name'] ?? null,
-                'missing' => $boardFormFactor === '' ? 'board.form_factor' : 'case.supported_form_factors',
+                'missing' => $boardFormFactor === null
+                    ? 'board.form_factor'
+                    : 'case.supported_form_factors',
             ]);
 
             return false;
         }
 
-        return in_array($boardFormFactor, $caseFormFactors);
+        return in_array($boardFormFactor, $caseFormFactors, true);
+    }
+
+    private function dimensionMillimeters(mixed $value): ?float
+    {
+        if (is_int($value) || is_float($value) || (is_string($value) && is_numeric(trim($value)))) {
+            return (float) $value;
+        }
+
+        if (! is_string($value)
+            || preg_match('/^\s*(\d+(?:\.\d+)?)\s*(mm|cm|m|in|inch|inches|")?\s*$/i', $value, $matches) !== 1) {
+            return null;
+        }
+
+        $number = (float) $matches[1];
+        $unit = strtolower($matches[2] ?? '');
+
+        return match ($unit) {
+            'cm' => $number * 10,
+            'm' => $number * 1000,
+            'in', 'inch', 'inches', '"' => $number * 25.4,
+            default => $number,
+        };
+    }
+
+    private function canonicalFormFactor(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $normalized = strtolower((string) preg_replace('/[^a-z0-9]/i', '', trim($value)));
+
+        return match ($normalized) {
+            'atx' => 'ATX',
+            'microatx', 'matx' => 'Micro-ATX',
+            'miniitx', 'mitx' => 'Mini-ITX',
+            'eatx', 'extendedatx' => 'E-ATX',
+            'dtx' => 'DTX',
+            'minidtx' => 'Mini-DTX',
+            default => null,
+        };
     }
 
     protected function evaluateM2Compatibility(array $selection): bool

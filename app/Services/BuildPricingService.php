@@ -27,6 +27,7 @@ use App\Models\Build;
  */
 class BuildPricingService
 {
+    private ?array $supplierOfferSnapshot = null;
     /**
      * Delivery cost folded into the system price (0 when billed separately).
      */
@@ -35,6 +36,37 @@ class BuildPricingService
         return (bool) config('pricing.include_delivery_in_system_price', true)
             ? (float) config('pricing.build_delivery', 0)
             : 0.0;
+    }
+
+    /** Supplier charges are internal costs, folded into the existing system price. */
+    public function sourcedParts(iterable $components): array
+    {
+        $parts = [];
+        foreach ($components as $key => $component) {
+            if ($component !== null) {
+                $parts[$key] = $component instanceof \App\Models\Component
+                    ? ['id' => $component->id, 'price' => (float) $component->price]
+                    : $component;
+            }
+        }
+        $sourcing = new SupplierSourcingService;
+        $this->supplierOfferSnapshot ??= $sourcing->storedOffers();
+        $quote = $sourcing->quote($parts, $this->supplierOfferSnapshot);
+        $snapshots = [];
+        $charged = [];
+        foreach ($quote['selected'] as $key => $offer) {
+            $price = (float) $offer['price'];
+            $supplier = $offer['supplier'];
+            // Supplier freight is already covered by the existing build allowance.
+            $id = $parts[$key]['id'] ?? $key;
+            $snapshots[$id] = round($price, 2);
+        }
+        return $quote + ['snapshots' => $snapshots];
+    }
+
+    public function completePriceForComponents(iterable $components): float
+    {
+        return $this->completePrice($this->sourcedParts($components)['total']);
     }
 
     /**

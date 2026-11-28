@@ -1,0 +1,11 @@
+const fs = require('fs');
+const path = 'C:\\Users\\simon\\WebstormProjects\\pc-builder\\storage\\app\\private\\supplier-import\\candidates.json';
+const data = JSON.parse(fs.readFileSync(path, 'utf8'));
+const bySku = new Set();
+let missingSku = 0;
+let duplicateSku = 0;
+data.forEach(c=>{ if (!c.sku) missingSku++; if (bySku.has(c.sku)) duplicateSku++; else bySku.add(c.sku); });
+console.log(`Total candidates: ${data.length}`);
+console.log(`Candidates missing SKU: ${missingSku}`);
+console.log(`Duplicate SKUs: ${duplicateSku}`);
+console.log(`Unique SKUs: ${bySku.size}`);

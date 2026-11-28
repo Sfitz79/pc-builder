@@ -205,6 +205,23 @@ class ThreeDBuilderViewportTest extends TestCase
         $this->assertStringContainsString('dimensions not published for this part', $view);
     }
 
+    public function test_the_viewport_exposes_camera_and_assembly_controls(): void
+    {
+        $view = $this->partial();
+        $js = $this->js('pc-viewport.js');
+
+        foreach (["setViewportView('showcase')", "setViewportView('front')", "setViewportView('side')", "setViewportView('top')", "setViewportView('interior')", 'toggleViewportExploded()', 'toggleViewportCase()', 'toggleViewportRgb()'] as $control) {
+            $this->assertStringContainsString($control, $view);
+        }
+
+        foreach (['setView,', 'toggleExploded:', 'toggleCase:', 'setRgb,'] as $method) {
+            $this->assertStringContainsString($method, $js);
+        }
+
+        $this->assertStringContainsString('Illustrative geometry is not a fit guarantee.', $view);
+        $this->assertStringNotContainsString('True-to-scale reference', $view);
+    }
+
     /**
      * No mojibake in customer-facing copy. A previous pass left replacement
      * glyphs in the x-text labels, which render as literal boxes to a customer.

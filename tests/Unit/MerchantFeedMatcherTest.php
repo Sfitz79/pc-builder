@@ -57,6 +57,16 @@ class MerchantFeedMatcherTest extends TestCase
         $this->assertSame(1, $result['counts']['gtin']);
     }
 
+    public function test_supplier_feed_prefilter_accepts_gtin_stored_in_sku(): void
+    {
+        $accept = (new MerchantFeedMatcher())->candidateRowFilter([
+            $this->comp(['sku' => '4711085943361']),
+        ]);
+
+        $this->assertTrue($accept($this->feedRow(['name' => 'Different Product', 'gtin' => '4711085943361'])));
+        $this->assertFalse($accept($this->feedRow(['name' => 'Different Product', 'gtin' => '4711085943362'])));
+    }
+
     public function test_a_non_gtin_length_sku_is_not_treated_as_a_trade_item_number(): void
     {
         // SKU "5068-01VG" is 8 characters but strips to 6 digits - not GTIN length,

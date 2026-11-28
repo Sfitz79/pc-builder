@@ -30,6 +30,8 @@ class BuildPreviewTest extends TestCase
             'aigenstudio.comfyUrl' => 'https://comfy.example.test',
             'aigenstudio.mediaToken' => 'test-media-token',
             'aigenstudio.comfyToken' => 'test-comfy-token',
+            'services.openai.api_key' => null,
+            'services.openai.image_model' => 'gpt-image-2.5-sunburst',
         ]);
         // The preview cache is a real file; keep tests out of storage/app.
         @unlink(storage_path('app/build-previews.json'));
@@ -196,5 +198,46 @@ class BuildPreviewTest extends TestCase
         $this->assertStringContainsString("typeof data?.preview === 'string'", $script);
         $this->assertStringContainsString("'provider' => 'grok'", $controller);
         $this->assertStringContainsString("'noRef' => true", $controller);
+    }
+
+    public function test_it_uses_the_configured_openai_key_for_image_generation(): void
+    {
+        $gpu = $this->makeComponent('gpu', 'MSI GeForce RTX 5080');
+        config()->set('services.openai.api_key', 'server-side-test-key');
+
+        Http::fake(['https://api.openai.com/v1/images/generations' => Http::response([
+            'data' => [['b64_json' => base64_encode('fake-jpeg-image')]],
+        ])]);
+
+        $this->postJson('/builder/preview-image', ['component_ids' => [$gpu->id]])
+            ->assertOk()
+            ->assertJsonPath('provider', 'openai')
+            ->assertJsonPath('model', 'gpt-image-2.5-sunburst')
+            ->assertJsonPath('preview', 'data:image/jpeg;base64,'.base64_encode('fake-jpeg-image'));
+
+        Http::assertSent(function ($request) {
+            $body = $request->data();
+
+            return $request->url() === 'https://api.openai.com/v1/images/generations'
+                && $request->header('Authorization') === ['Bearer server-side-test-key']
+                && ($body['model'] ?? null) === 'gpt-image-2.5-sunburst'
+                && ($body['output_format'] ?? null) === 'jpeg'
+                && ($body['size'] ?? null) === '1536x1024'
+                && str_contains($body['prompt'] ?? '', 'MSI GeForce RTX 5080')
+                && isset($body['safety_identifier']);
+        });
+    }
+
+    public function test_it_does_not_fall_back_to_another_provider_when_openai_is_configured_but_fails(): void
+    {
+        $gpu = $this->makeComponent('gpu', 'Some GPU 1234');
+        config()->set('services.openai.api_key', 'server-side-test-key');
+        Http::fake(['https://api.openai.com/v1/images/generations' => Http::response(['error' => ['message' => 'private detail']], 401)]);
+
+        $this->postJson('/builder/preview-image', ['component_ids' => [$gpu->id]])
+            ->assertStatus(502)
+            ->assertJsonMissing(['detail' => 'private detail']);
+
+        Http::assertSentCount(1);
     }
 }

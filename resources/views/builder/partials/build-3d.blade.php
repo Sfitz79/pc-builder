@@ -35,32 +35,6 @@
             </x-pctg.button>
             @endif
 
-            {{--
-                INTERACTIVE 3D VIEWPORT - WITHDRAWN FROM CUSTOMERS 2026-10-06.
-
-                scripts/verify-3d-render.mjs renders the real scene in a
-                headless browser and screenshots the framebuffer. The geometry
-                is dimensionally correct - 230 x 432 x 460 mm, 372 meshes, every
-                mesh added, zero page errors - and it passes all ten of its own
-                automated checks. The captured frame is still not recognisable
-                as a PC: a large featureless slab where the graphics card
-                should be, several intersecting translucent planes, and no
-                readable case, fan or memory module.
-
-                Those checks cannot catch that, which is the point worth
-                recording. They assert "not empty", "is lit" and "has N colour
-                buckets" - all of which pass comfortably on an unusable frame.
-                A green result that is quietly worse than intended is a failure.
-
-                Verified LIVE on pctechguy.app/builder, so a customer could open
-                this. It shipped nothing a customer could buy. The approved
-                customer-facing visual, Storefront Render, stays available.
-
-                The replacement is asset-driven: authored low-poly .glb parts
-                with a separate interaction mesh for raycasting and a named
-                RGB_Zone sub-mesh, rather than procedural primitives. Set
-                config('builder.enable_3d_viewport') = true to restore it.
-            --}}
             @if (config('builder.enable_3d_viewport'))
 
             <x-pctg.button
@@ -88,8 +62,8 @@
 
     <p class="mt-2 text-sm text-slate-400">
         @if (config('builder.enable_3d_viewport'))
-            True-to-scale reference of your configured build
-            <span class="text-slate-400/60">(dimensions from the live catalogue)</span>.
+            Interactive 3D illustration of your selected parts.
+            <span class="text-amber-300/80">Illustrative geometry is not a fit guarantee.</span>
             <span class="text-slate-400/60">Updates as you change parts.</span>
         @else
             Generate a visual from the exact parts listed below. It is an
@@ -130,6 +104,19 @@
             class="mb-2 text-xs text-slate-500"
             x-text="viewportHint()"
         ></p>
+
+        <div class="mb-3 flex flex-wrap items-center gap-2" role="toolbar" aria-label="3D preview controls">
+            <span class="mr-1 text-[10px] font-semibold uppercase tracking-widest text-slate-500">View</span>
+            <button type="button" @click="setViewportView('showcase')" class="rounded-md border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:border-cyan-400 hover:text-white">Showcase</button>
+            <button type="button" @click="setViewportView('front')" class="rounded-md border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:border-cyan-400 hover:text-white">Front</button>
+            <button type="button" @click="setViewportView('side')" class="rounded-md border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:border-cyan-400 hover:text-white">Side</button>
+            <button type="button" @click="setViewportView('top')" class="rounded-md border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:border-cyan-400 hover:text-white">Top</button>
+            <button type="button" @click="setViewportView('interior')" class="rounded-md border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:border-cyan-400 hover:text-white">Interior</button>
+            <span class="mx-1 hidden h-5 border-l border-slate-700 sm:block"></span>
+            <button type="button" @click="toggleViewportExploded()" class="rounded-md border px-2.5 py-1.5 text-xs" :class="viewportExploded ? 'border-cyan-400 bg-cyan-400/10 text-cyan-200' : 'border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-white'" x-text="viewportExploded ? 'Assembled' : 'Explode view'"></button>
+            <button type="button" @click="toggleViewportCase()" class="rounded-md border px-2.5 py-1.5 text-xs" :class="viewportCaseVisible ? 'border-slate-700 text-slate-300 hover:border-cyan-400 hover:text-white' : 'border-cyan-400 bg-cyan-400/10 text-cyan-200'" x-text="viewportCaseVisible ? 'Hide case' : 'Show case'"></button>
+            <button type="button" @click="toggleViewportRgb()" class="rounded-md border px-2.5 py-1.5 text-xs" :class="viewportRgbEnabled ? 'border-fuchsia-400/60 bg-fuchsia-400/10 text-fuchsia-200' : 'border-slate-700 text-slate-300 hover:border-fuchsia-400 hover:text-white'" x-text="viewportRgbEnabled ? 'RGB on' : 'RGB off'"></button>
+        </div>
 
         {{-- WebGL can be unavailable (old GPU, VM, locked-down browser). The
              old code threw out of the mount and left this black rectangle with

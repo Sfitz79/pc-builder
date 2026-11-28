@@ -383,11 +383,8 @@ class BuilderController extends Controller
         $ids = collect($data['selection'])->map(fn ($item) => (int) ($item['id'] ?? 0))
             ->filter(fn ($id) => $id > 0);
 
-        $parts = (float) Component::query()
-            ->whereIn('id', $ids)
-            ->get()
-            ->sum(fn (Component $component) => (float) $component->price);
-
+        $components = Component::query()->whereIn('id', $ids)->get();
+        $parts = $this->pricing->sourcedParts($components)['total'];
         $complete = $this->pricing->completePrice($parts);
 
         // Delivery is folded INTO complete_price (Simon's directive 2026-09-28),

@@ -11,7 +11,7 @@
             x-show="fpsResults.length === 0"
             class="text-center text-slate-400 py-10"
         >
-            Select a CPU and GPU to view FPS estimates.
+            <span x-text="selected.cpu &amp;&amp; selected.gpu ? 'No FPS estimate is available for this combination.' : 'Select a CPU and GPU to view FPS estimates.'"></span>
         </div>
 
         <template x-for="row in fpsResults" :key="row.game">

@@ -38,17 +38,9 @@
             delivery and warranty. Shown in full at checkout.
         </p>
 
-        <div
-            class="flex items-center justify-between rounded-xl bg-sky-500/10 p-3 text-sm text-sky-200"
-            x-show="livePrice"
-            x-cloak
-        >
-            <span>or 3 interest-free payments of</span>
-            <span
-                class="font-bold text-white"
-                x-text="livePrice ? '£' + (Number(livePrice.total) / 3).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ''"
-            ></span>
-        </div>
+        <p class="text-xs text-slate-400" x-show="livePrice" x-cloak>
+            Available payment options are shown at checkout.
+        </p>
 
         <div
             class="rounded-xl bg-purple-500/5 p-3 text-sm text-slate-400"
@@ -56,19 +48,23 @@
             x-cloak
         >
             <p class="font-semibold text-purple-300">
-                Ideal (newest) build total:
+                Alternative build total:
                 <span class="text-white" x-text="aiIdealBuild ? '£' + Number(aiIdealBuild.total).toLocaleString() : ''"></span>
             </p>
             <p class="mt-0.5">
-                Showcasing the best of current generation parts with no budget limit.
+                Compare this selection with the alternative above before choosing.
             </p>
         </div>
 
+        <p x-show="priceStatus === 'checking'" x-cloak role="status" class="text-sm text-slate-400">Updating your complete quote…</p>
+        <div x-show="priceStatus === 'error'" x-cloak role="alert" class="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">
+            Your price could not be confirmed. <button type="button" @click="refreshLivePrice()" class="underline">Retry price check</button>
+        </div>
         <div class="grid gap-3 pt-2">
 
             <div
                 class="rounded-xl bg-emerald-500/10 p-3 text-center text-sm text-emerald-300"
-                x-show="buildComplete"
+                x-show="checkoutReady"
                 x-cloak
             >
                 <p class="font-semibold">Build ready for checkout</p>
@@ -96,8 +92,8 @@
             <x-pctg.button
                 variant="secondary"
                 @click="checkout()"
-                x-bind:disabled="!buildComplete"
-                x-bind:class="buildComplete ? '' : 'opacity-50 cursor-not-allowed'"
+                x-bind:disabled="!checkoutReady"
+                x-bind:class="checkoutReady ? '' : 'opacity-50 cursor-not-allowed'"
             >
                 Checkout
             </x-pctg.button>

@@ -1,4 +1,9 @@
 <div
+    role="dialog"
+    aria-modal="true"
+    aria-label="Component selector"
+    @keydown.tab="const controls = [...$el.querySelectorAll('button:not([disabled]), input')].filter(el => el.offsetParent !== null); const first = controls[0]; const last = controls[controls.length - 1]; if ($event.shiftKey &amp;&amp; document.activeElement === first) { $event.preventDefault(); last?.focus(); } else if (!$event.shiftKey &amp;&amp; document.activeElement === last) { $event.preventDefault(); first?.focus(); }"
+    @keydown.escape.window="componentModal = false"
     x-show="componentModal"
     x-transition
     x-cloak
@@ -23,6 +28,8 @@
 
             <button
                 class="rounded-full bg-slate-800 px-3 py-1 text-slate-400 hover:bg-slate-700 hover:text-white"
+                type="button"
+                aria-label="Close component selector"
                 @click="componentModal = false"
             >
                 ✕
@@ -33,6 +40,7 @@
         <input
             type="text"
             placeholder="Search Components"
+            aria-label="Search components"
             class="pctg-input mt-5 shrink-0"
             x-model="search"
         >
@@ -49,38 +57,20 @@
                         x-text="group.label"
                     ></h3>
 
-                    <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div class="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-2">
                         <template
                             x-for="item in group.items"
                             :key="item.id || item.name"
                         >
-                            <button
-                                class="pctg-card-hover flex w-full items-center gap-3 text-left"
-                                @click="selectComponent(currentCategory, item)"
-                            >
-                                <span class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-700 bg-slate-800/50">
-                                    <template x-if="item.image">
-                                        <img
-                                            :src="item.image"
-                                            alt=""
-                                            loading="lazy"
-                                            class="h-full w-full object-contain"
-                                            @@error="$el.closest('span').classList.add('img-fallback')"
-                                        >
-                                    </template>
-                                    <template x-if="!item.image">
-                                        <x-pctg.icon name="cpu" class="h-6 w-6 text-slate-500" />
-                                    </template>
-                                </span>
-
-                                <span class="min-w-0 flex-1">
-                                    <h3 class="truncate font-semibold" x-text="item.name"></h3>
-                                    <p
-                                        class="mt-1 truncate text-xs text-slate-400"
-                                        x-text="item.tags || ''"
-                                    ></p>
-                                </span>
-                            </button>
+                            <div class="pctg-card-hover pctg-selector-product">
+                                <x-pctg.product-image source="item.image" name="item.name" />
+                                <button type="button" class="pctg-selector-product-details"
+                                        @click="selectComponent(currentCategory, item)">
+                                    <span class="pctg-component-name block font-semibold" x-text="item.name"></span>
+                                    <span class="pctg-component-name mt-1 block text-xs text-slate-400" x-text="componentDetails(item, currentCategory)"></span>
+                                    <span class="mt-1 block text-xs text-slate-400">Select component</span>
+                                </button>
+                            </div>
                         </template>
                     </div>
                 </section>

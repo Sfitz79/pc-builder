@@ -41,20 +41,12 @@ class OrderController extends Controller
             'budget' => ['nullable', 'numeric', 'min:0'],
             'customer_name' => ['nullable', 'string', 'max:255'],
             'customer_email' => ['nullable', 'email', 'max:255'],
-            'components' => ['required', 'array', 'min:8', 'max:8'],
+            'components' => ['required', 'array', 'min:7', 'max:8'],
             'components.*.category' => ['required', 'distinct', Rule::in($this->validCategories)],
             'components.*.id' => ['required', 'integer', 'exists:components,id'],
         ]);
 
         $selected = collect($data['components'])->keyBy('category');
-
-        $missing = array_diff($this->validCategories, $selected->keys()->all());
-
-        if ($missing !== []) {
-            return response()->json([
-                'message' => 'A complete PC build requires all of the following components: '.implode(', ', $missing).'.',
-            ], 422);
-        }
 
         $components = Component::query()
             ->whereIn('id', $selected->pluck('id'))
@@ -66,7 +58,32 @@ class OrderController extends Controller
             return response()->json(['message' => 'One or more components are no longer available.'], 422);
         }
 
-        $partsTotal = (float) $selected->sum(fn ($item) => (float) $components[$item['id']]->price);
+        $requiredCategories = $this->validCategories;
+        $cpu = $selected->has('cpu') ? $components->get($selected['cpu']['id']) : null;
+        if (! $selected->has('gpu') && in_array(strtoupper(trim((string) $cpu?->name)), [
+            'AMD RYZEN 5 8600G', 'AMD RYZEN 7 8700G',
+        ], true)) {
+            $requiredCategories = array_values(array_diff($requiredCategories, ['gpu']));
+        }
+        $missing = array_diff($requiredCategories, $selected->keys()->all());
+        if ($missing !== []) {
+            return response()->json(['message' => 'Your build is incomplete. Add: '.implode(', ', $missing).'.'], 422);
+        }
+        $selection = [];
+        foreach ($requiredCategories as $category) {
+            $component = $components->get($selected[$category]['id']);
+            if (! $component || $component->category?->slug !== $category || ! $component->active || (int) $component->stock <= 0) {
+                return response()->json(['message' => 'A selected part is unavailable or does not belong to its category. Choose it again from the current catalogue.'], 422);
+            }
+            $selection[$category] = $this->compatibility->componentSelectionData($component);
+        }
+        $checks = $this->compatibility->summary($selection);
+        if (count($checks) < 10 || collect($checks)->contains(fn ($pass) => $pass !== true)) {
+            return response()->json(['message' => 'The selected components are not compatible. Return to the builder and review your selections.', 'compatibility' => $checks], 422);
+        }
+
+        $sourcing = $this->pricing->sourcedParts($components);
+        $partsTotal = $sourcing['total'];
         $systemTotal = $this->pricing->completePrice($partsTotal);
 
         // Delivery is folded INTO the single system price (Simon's directive
@@ -85,13 +102,6 @@ class OrderController extends Controller
         $merchantFeeIncluded = $subtotal - $partsTotal;
         $total = round($subtotal, 2);
 
-        $selection = [];
-        foreach ($this->validCategories as $category) {
-            $selection[$category] = $this->compatibility->componentSelectionData(
-                $components[$selected[$category]['id']]
-            );
-        }
-
         $build = Build::create([
             'user_id' => auth()->id(),
             'owner_token' => auth()->check() ? null : $this->guestOwnerToken(),
@@ -101,14 +111,14 @@ class OrderController extends Controller
             'budget' => $data['budget'] ?? null,
             'total_price' => $systemTotal,
             'performance_score' => $this->compatibility->score($selection),
-            'compatibility_checks' => $this->compatibility->summary($selection),
+            'compatibility_checks' => $checks,
             'share_slug' => Str::random(10),
         ]);
 
         foreach ($selected as $category => $item) {
             $build->components()->attach($item['id'], [
                 'category' => $category,
-                'price_snapshot' => $components[$item['id']]->price,
+                'price_snapshot' => $sourcing['snapshots'][$item['id']],
             ]);
         }
 

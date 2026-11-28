@@ -97,9 +97,8 @@ class BuildController extends Controller
 
         // Complete price with the hidden build/test/warranty + merchant margin —
         // the customer only ever sees ONE price, never a parts breakdown.
-        $total = $this->pricing->completePrice(
-            $selected->sum(fn ($item) => (float) $components[$item['id']]->price)
-        );
+        $sourcing = $this->pricing->sourcedParts($components);
+        $total = $this->pricing->completePrice($sourcing['total']);
 
         $selection = $this->selectionMap($selected, $components);
 
@@ -119,7 +118,7 @@ class BuildController extends Controller
         foreach ($selected as $category => $item) {
             $build->components()->attach($item['id'], [
                 'category' => $category,
-                'price_snapshot' => $components[$item['id']]->price,
+                'price_snapshot' => $sourcing['snapshots'][$item['id']],
             ]);
         }
 

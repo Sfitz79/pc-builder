@@ -119,7 +119,7 @@
 
 <p
     class="mt-4 text-sm font-medium text-emerald-400"
-    x-show="aiRecommendation && aiRecommendation.total && !loading"
+    x-show="aiRecommendation && aiRecommendation.complete === true && aiRecommendation.total && !loading"
     x-cloak
 >
     ✓ Build generated — £<span x-text="aiRecommendation ? aiRecommendation.total.toLocaleString() : ''"></span> total · review your parts below

@@ -736,3 +736,37 @@
         box-shadow: 0 0 0 rgba(37, 99, 235, 0);
     }
 }
+
+/* Component names carry specifications such as CL and VRAM: never ellipsize them. */
+.pctg-component-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
+.pctg-selector-product { display: flex; align-items: flex-start; gap: .75rem; min-width: 0; padding: 1rem; }
+.pctg-selector-product-details { flex: 1; min-width: 0; text-align: left; border-radius: .25rem; }
+.pctg-product-image { width: 3.5rem; flex-shrink: 0; }
+.pctg-product-thumbnail { display: flex; width: 3.5rem; height: 3.5rem; align-items: center; justify-content: center; overflow: hidden; border: 1px solid #334155; border-radius: .5rem; background: #fff; cursor: zoom-in; }
+.pctg-product-thumbnail:disabled { cursor: default; background: #1e293b; }
+.pctg-product-thumbnail:focus-visible, .pctg-selector-product-details:focus-visible { outline: 2px solid #f87171; outline-offset: 4px; }
+.pctg-product-zoom { position: fixed; z-index: 1200; display: flex; flex-direction: column; overflow: auto; padding: 1rem; border: 1px solid #475569; border-radius: 1rem; background: #171a21; color: #fff; box-shadow: 0 12px 48px #0009; }
+.pctg-product-zoom > img { display: block; width: 100%; height: min(300px, 50vh); flex-shrink: 0; object-fit: contain; border-radius: .5rem; background: #fff; }
+.pctg-product-zoom-caption { margin-top: .75rem; font-size: .875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.pctg-product-zoom-close { align-self: flex-end; width: 2rem; height: 2rem; margin-bottom: .5rem; border-radius: .5rem; background: #334155; color: #fff; font-size: 1.5rem; line-height: 1; }
+.pctg-selector-product:hover { transform: none; }
+
+/* Builder review: keep artwork in its own track, with controls always readable. */
+.pctg-builder-art { display: none; }
+.pctg-hero-content { position: relative; min-width: 0; }
+@media (min-width: 1280px) {
+    .pctg-hero { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 24px; align-items: start; }
+    .pctg-builder-art { display: block; grid-column: 2; grid-row: 1; padding-top: 32px; }
+    .pctg-hero-content { grid-column: 1; grid-row: 1; }
+    .pctg-hero-content > h1 { font-size: clamp(2rem, 3.2vw, 3.5rem); }
+    .pctg-hero-content > .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+    .pctg-hero { padding: 20px; }
+    .pctg-metric { padding: 12px; }
+}
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #f87171; outline-offset: 3px; }
+#build-results { scroll-margin-top: 80px; }
+
+.pctg-builder-sidebar { position: sticky; top: 64px; max-height: calc(100vh - 160px); overflow-y: auto; }
+@media (min-width: 768px) and (max-width: 1100px) { .pctg-builder-sidebar { width: 180px; } }

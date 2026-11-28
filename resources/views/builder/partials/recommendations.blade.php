@@ -40,7 +40,7 @@
                             <template x-for="c in (opt.components || [])" :key="c.type">
                                 <li class="flex justify-between gap-2">
                                     <span class="text-slate-500" x-text="c.type"></span>
-                                    <span class="truncate text-right" x-text="c.name"></span>
+                                    <span class="pctg-component-name text-right" x-text="c.name"></span>
                                 </li>
                             </template>
                         </ul>
@@ -63,7 +63,7 @@
 
     <x-pctg.section-heading
         title="AI Recommended Builds"
-        description="Best value for your budget, plus the ideal newest build."
+        description="Compare complete configurations and review their full prices before checkout."
     />
 
     <template x-if="!aiRecommendation">
@@ -81,10 +81,10 @@
 
                 <div class="flex items-center justify-between">
                     <h3 class="text-lg font-semibold text-red-400">
-                        <span x-text="'£' + Number(aiRecommendation.total).toLocaleString()"></span>
+                        <span x-show="aiRecommendation.complete === true" x-text="'£' + Number(aiRecommendation.total).toLocaleString()"></span>
                         <span class="text-sm font-normal text-slate-400">Best Value Build</span>
                     </h3>
-                    <span class="rounded-full bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-400">Budget</span>
+                    <span class="rounded-full bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-400" x-text="aiRecommendation.complete && Number(aiRecommendation.total) > Number(budget) ? 'Above budget' : 'Budget'"></span>
                 </div>
 
                 <div class="mt-4 space-y-2">
@@ -94,7 +94,7 @@
                         <div class="flex items-center justify-between gap-2 text-sm">
                             <div class="min-w-0">
                                 <span class="text-xs uppercase text-slate-500" x-text="category"></span>
-                                <p class="truncate font-medium" x-text="item.name"></p>
+                                <p class="pctg-component-name font-medium" x-text="item.name"></p>
                             </div>
                             <x-pctg.badge variant="success" class="shrink-0">Included</x-pctg.badge>
                         </div>
@@ -115,7 +115,7 @@
                     class="mt-4 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-300"
                     x-show="aiRecommendation.complete === false"
                 >
-                    This build is missing components and cannot be assembled. Please adjust your budget.
+                    We could not assemble a complete recommendation for this request. <a class="underline" href="https://pctechguyonline.myshopify.com/collections/pc-systems">Browse complete PC systems</a> or <a class="underline" href="mailto:info@pctechguyonline.com">request a custom quote</a>.
                 </div>
 
             </div>
@@ -129,10 +129,10 @@
 
                 <div class="flex items-center justify-between">
                     <h3 class="text-lg font-semibold text-purple-400">
-                        <span x-text="'£' + Number(aiIdealBuild.total).toLocaleString()"></span>
-                        <span class="text-sm font-normal text-slate-400">Ideal Build</span>
+                        <span x-show="aiIdealBuild.complete === true" x-text="'£' + Number(aiIdealBuild.total).toLocaleString()"></span>
+                        <span class="text-sm font-normal text-slate-400">Alternative Build</span>
                     </h3>
-                    <span class="rounded-full bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-400">Newest</span>
+                    <span class="rounded-full bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-400">Compare</span>
                 </div>
 
                 <div class="mt-4 space-y-2">
@@ -142,7 +142,7 @@
                         <div class="flex items-center justify-between gap-2 text-sm">
                             <div class="min-w-0">
                                 <span class="text-xs uppercase text-slate-500" x-text="category"></span>
-                                <p class="truncate font-medium" x-text="item.name"></p>
+                                <p class="pctg-component-name font-medium" x-text="item.name"></p>
                             </div>
                             <x-pctg.badge variant="success" class="shrink-0">Included</x-pctg.badge>
                         </div>
@@ -156,7 +156,7 @@
                     @click="applyBuild(aiIdealBuild)"
                     x-show="aiIdealBuild.complete !== false"
                 >
-                    Build this Ideal Build
+                    Use this Alternative Build
                 </button>
 
                 <div

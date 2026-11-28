@@ -51,6 +51,9 @@
                 <x-pctg.button href="/builder" variant="primary" size="lg">
                     <x-pctg.icon name="sparkles" class="h-5 w-5" /> Start Building
                 </x-pctg.button>
+                <x-pctg.button href="https://pctechguyonline.myshopify.com/collections/all" variant="secondary" size="lg">
+                    Browse PC Catalogue
+                </x-pctg.button>
                 <x-pctg.button href="#features" variant="secondary" size="lg">
                     Learn More
                 </x-pctg.button>

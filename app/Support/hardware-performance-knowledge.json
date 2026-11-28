@@ -1,0 +1,788 @@
+{
+  "version": "2026-10-29",
+  "checked_at": "2026-10-29",
+  "sources": {
+    "gpu": {
+      "url": "https://www.tomshardware.com/reviews/gpu-hierarchy,4388.html",
+      "updated": "2026-06-24"
+    },
+    "cpu": {
+      "url": "https://www.tomshardware.com/reviews/cpu-hierarchy,4312.html",
+      "updated": "2026-10-05"
+    }
+  },
+  "rules": [
+    "These are independent component benchmark suites, not measured CPU/GPU combinations. Never multiply CPU scores by GPU suite FPS to invent pair-specific or per-game FPS.",
+    "GPU numbers are suite-average native Ultra FPS at 1080p, 1440p and 4K, in that order. Raster and ray tracing are separate. No upscaling or frame generation is implied.",
+    "CPU scores are relative percentages within each workload suite only. Gaming uses RTX 5090 FE at 1080p High/Ultra. Application scores cannot predict gaming.",
+    "For EVERY CPU/GPU combination, assess CPU and GPU evidence independently. Exact model and VRAM variant must match; do not substitute laptop, Super, Ti, X3D, F or K variants. Missing evidence means unknown, never a guarantee.",
+    "Discuss CPU limits at high refresh rates and GPU limits at higher resolutions qualitatively. Do not invent bottleneck percentages, 1% lows, latency, game results or compatibility.",
+    "Only recommend available catalogue parts. Benchmarks do not establish stock, UK prices, electrical compatibility, cooling or PSU suitability.",
+    "No benchmark here guarantees customer FPS. Driver, game version, RAM, power, thermals and test platform affect results. Quote source and test conditions with any numeric claim."
+  ],
+  "gpu": {
+    "GeForce RTX 5090": {
+      "raster_native_ultra_fps": [
+        203.8,
+        167.3,
+        110.8
+      ],
+      "ray_tracing_native_ultra_fps": [
+        125.7,
+        100.8,
+        64.1
+      ]
+    },
+    "GeForce RTX 4090": {
+      "raster_native_ultra_fps": [
+        183.6,
+        143.4,
+        89.1
+      ],
+      "ray_tracing_native_ultra_fps": [
+        112.3,
+        87.7,
+        52.2
+      ]
+    },
+    "GeForce RTX 5080": {
+      "raster_native_ultra_fps": [
+        166.9,
+        128.3,
+        77.4
+      ],
+      "ray_tracing_native_ultra_fps": [
+        98.3,
+        74.0,
+        42.1
+      ]
+    },
+    "Radeon RX 7900 XTX": {
+      "raster_native_ultra_fps": [
+        161.5,
+        122.3,
+        70.6
+      ],
+      "ray_tracing_native_ultra_fps": [
+        70.4,
+        50.5,
+        27.3
+      ]
+    },
+    "GeForce RTX 4080 Super": {
+      "raster_native_ultra_fps": [
+        158.9,
+        118.6,
+        69.4
+      ],
+      "ray_tracing_native_ultra_fps": [
+        94.3,
+        69.5,
+        38.5
+      ]
+    },
+    "GeForce RTX 4080": {
+      "raster_native_ultra_fps": [
+        157.3,
+        117.5,
+        67.5
+      ],
+      "ray_tracing_native_ultra_fps": [
+        92.8,
+        68.4,
+        37.4
+      ]
+    },
+    "GeForce RTX 5070 Ti": {
+      "raster_native_ultra_fps": [
+        155.4,
+        116.8,
+        68.6
+      ],
+      "ray_tracing_native_ultra_fps": [
+        90.4,
+        66.2,
+        36.7
+      ]
+    },
+    "Radeon RX 9070 XT": {
+      "raster_native_ultra_fps": [
+        156.6,
+        116.5,
+        65.8
+      ],
+      "ray_tracing_native_ultra_fps": [
+        77.8,
+        55.5,
+        30.1
+      ]
+    },
+    "Radeon RX 7900 XT": {
+      "raster_native_ultra_fps": [
+        145.4,
+        108.0,
+        59.8
+      ],
+      "ray_tracing_native_ultra_fps": [
+        61.7,
+        43.5,
+        23.1
+      ]
+    },
+    "GeForce RTX 4070 Ti Super": {
+      "raster_native_ultra_fps": [
+        141.2,
+        104.0,
+        58.5
+      ],
+      "ray_tracing_native_ultra_fps": [
+        87.9,
+        60.0,
+        32.2
+      ]
+    },
+    "Radeon RX 9070": {
+      "raster_native_ultra_fps": [
+        140.9,
+        104.0,
+        57.7
+      ],
+      "ray_tracing_native_ultra_fps": [
+        67.6,
+        47.6,
+        25.8
+      ]
+    },
+    "GeForce RTX 3090 Ti": {
+      "raster_native_ultra_fps": [
+        131.7,
+        99.9,
+        59.3
+      ],
+      "ray_tracing_native_ultra_fps": [
+        72.3,
+        52.2,
+        29.4
+      ]
+    },
+    "GeForce RTX 4070 Ti": {
+      "raster_native_ultra_fps": [
+        135.1,
+        97.9,
+        53.9
+      ],
+      "ray_tracing_native_ultra_fps": [
+        78.5,
+        55.3,
+        23.9
+      ]
+    },
+    "GeForce RTX 5070": {
+      "raster_native_ultra_fps": [
+        132.6,
+        96.4,
+        54.3
+      ],
+      "ray_tracing_native_ultra_fps": [
+        74.1,
+        51.5,
+        22.7
+      ]
+    },
+    "GeForce RTX 3090": {
+      "raster_native_ultra_fps": [
+        122.9,
+        91.5,
+        53.1
+      ],
+      "ray_tracing_native_ultra_fps": [
+        66.5,
+        47.4,
+        26.3
+      ]
+    },
+    "GeForce RTX 4070 Super": {
+      "raster_native_ultra_fps": [
+        126.7,
+        91.2,
+        49.2
+      ],
+      "ray_tracing_native_ultra_fps": [
+        72.5,
+        43.6,
+        22.1
+      ]
+    },
+    "Radeon RX 6950 XT": {
+      "raster_native_ultra_fps": [
+        123.3,
+        89.5,
+        48.3
+      ],
+      "ray_tracing_native_ultra_fps": [
+        46.9,
+        32.8,
+        15.6
+      ]
+    },
+    "GeForce RTX 3080 Ti": {
+      "raster_native_ultra_fps": [
+        119.6,
+        89.1,
+        51.0
+      ],
+      "ray_tracing_native_ultra_fps": [
+        64.6,
+        46.2,
+        18.0
+      ]
+    },
+    "Radeon RX 9070 GRE": {
+      "raster_native_ultra_fps": [
+        120.6,
+        86.6,
+        46.3
+      ],
+      "ray_tracing_native_ultra_fps": [
+        58.4,
+        37.3,
+        15.5
+      ]
+    },
+    "Radeon RX 7800 XT": {
+      "raster_native_ultra_fps": [
+        118.4,
+        84.7,
+        45.1
+      ],
+      "ray_tracing_native_ultra_fps": [
+        48.4,
+        33.5,
+        15.1
+      ]
+    },
+    "Radeon RX 6900 XT": {
+      "raster_native_ultra_fps": [
+        117.1,
+        83.9,
+        44.9
+      ],
+      "ray_tracing_native_ultra_fps": [
+        45.2,
+        32.1,
+        15.1
+      ]
+    },
+    "GeForce RTX 3080": {
+      "raster_native_ultra_fps": [
+        111.6,
+        82.0,
+        43.9
+      ],
+      "ray_tracing_native_ultra_fps": [
+        51.3,
+        34.7,
+        13.8
+      ]
+    },
+    "Radeon RX 6800 XT": {
+      "raster_native_ultra_fps": [
+        111.8,
+        79.6,
+        42.2
+      ],
+      "ray_tracing_native_ultra_fps": [
+        42.0,
+        29.6,
+        14.1
+      ]
+    },
+    "GeForce RTX 4070": {
+      "raster_native_ultra_fps": [
+        111.5,
+        77.8,
+        41.3
+      ],
+      "ray_tracing_native_ultra_fps": [
+        63.8,
+        38.6,
+        19.3
+      ]
+    },
+    "GeForce RTX 5060 Ti 16GB": {
+      "raster_native_ultra_fps": [
+        105.2,
+        73.4,
+        40.2
+      ],
+      "ray_tracing_native_ultra_fps": [
+        56.2,
+        38.9,
+        20.6
+      ]
+    },
+    "Radeon RX 7700 XT": {
+      "raster_native_ultra_fps": [
+        102.9,
+        72.7,
+        38.0
+      ],
+      "ray_tracing_native_ultra_fps": [
+        41.6,
+        25.3,
+        9.8
+      ]
+    },
+    "Radeon RX 9060 XT 16GB": {
+      "raster_native_ultra_fps": [
+        98.3,
+        67.3,
+        35.2
+      ],
+      "ray_tracing_native_ultra_fps": [
+        45.3,
+        31.0,
+        14.9
+      ]
+    },
+    "GeForce RTX 5060 Ti 8GB": {
+      "raster_native_ultra_fps": [
+        100.4,
+        68.6,
+        28.1
+      ],
+      "ray_tracing_native_ultra_fps": [
+        46.0,
+        26.6,
+        7.2
+      ]
+    },
+    "GeForce RTX 3070 Ti": {
+      "raster_native_ultra_fps": [
+        94.6,
+        66.9,
+        26.0
+      ],
+      "ray_tracing_native_ultra_fps": [
+        42.1,
+        27.7,
+        8.8
+      ]
+    },
+    "Radeon RX 9060 XT 8GB": {
+      "raster_native_ultra_fps": [
+        93.2,
+        62.5,
+        29.7
+      ],
+      "ray_tracing_native_ultra_fps": [
+        33.0,
+        20.2,
+        7.3
+      ]
+    },
+    "GeForce RTX 4060 Ti 16GB": {
+      "raster_native_ultra_fps": [
+        89.3,
+        60.5,
+        31.3
+      ],
+      "ray_tracing_native_ultra_fps": [
+        48.3,
+        32.7,
+        16.8
+      ]
+    },
+    "Radeon RX 7600 XT": {
+      "raster_native_ultra_fps": [
+        102.1,
+        50.2,
+        25.5
+      ],
+      "ray_tracing_native_ultra_fps": [
+        27.0,
+        18.1,
+        8.5
+      ]
+    },
+    "GeForce RTX 3070": {
+      "raster_native_ultra_fps": [
+        87.2,
+        58.2,
+        26.2
+      ],
+      "ray_tracing_native_ultra_fps": [
+        39.7,
+        26.2,
+        8.3
+      ]
+    },
+    "GeForce RTX 4060 Ti 8GB": {
+      "raster_native_ultra_fps": [
+        88.0,
+        58.9,
+        23.9
+      ],
+      "ray_tracing_native_ultra_fps": [
+        40.8,
+        25.7,
+        8.1
+      ]
+    },
+    "Radeon RX 6750 XT": {
+      "raster_native_ultra_fps": [
+        83.2,
+        57.6,
+        29.6
+      ],
+      "ray_tracing_native_ultra_fps": [
+        28.5,
+        19.1,
+        8.1
+      ]
+    },
+    "GeForce RTX 5060": {
+      "raster_native_ultra_fps": [
+        88.5,
+        59.8,
+        21.8
+      ],
+      "ray_tracing_native_ultra_fps": [
+        40.9,
+        24.6,
+        6.8
+      ]
+    },
+    "Radeon RX 6700 XT": {
+      "raster_native_ultra_fps": [
+        79.2,
+        54.3,
+        28.0
+      ],
+      "ray_tracing_native_ultra_fps": [
+        27.1,
+        18.0,
+        7.9
+      ]
+    },
+    "Intel Arc B580": {
+      "raster_native_ultra_fps": [
+        71.5,
+        50.7,
+        27.6
+      ],
+      "ray_tracing_native_ultra_fps": [
+        34.9,
+        23.1,
+        3.8
+      ]
+    },
+    "GeForce RTX 3060 Ti": {
+      "raster_native_ultra_fps": [
+        74.2,
+        51.0,
+        19.4
+      ],
+      "ray_tracing_native_ultra_fps": [
+        33.2,
+        22.3,
+        7.4
+      ]
+    },
+    "GeForce RTX 4060": {
+      "raster_native_ultra_fps": [
+        71.5,
+        47.6,
+        17.4
+      ],
+      "ray_tracing_native_ultra_fps": [
+        33.6,
+        21.3,
+        6.8
+      ]
+    },
+    "Radeon RX 7600": {
+      "raster_native_ultra_fps": [
+        69.9,
+        45.4,
+        18.4
+      ],
+      "ray_tracing_native_ultra_fps": [
+        16.0,
+        9.3,
+        4.1
+      ]
+    },
+    "GeForce RTX 5050": {
+      "raster_native_ultra_fps": [
+        69.3,
+        45.2,
+        17.0
+      ],
+      "ray_tracing_native_ultra_fps": [
+        31.2,
+        18.7,
+        6.2
+      ]
+    },
+    "Intel Arc B570": {
+      "raster_native_ultra_fps": [
+        63.5,
+        44.3,
+        19.6
+      ],
+      "ray_tracing_native_ultra_fps": [
+        19.8,
+        13.1,
+        3.3
+      ]
+    },
+    "GeForce RTX 3060 12GB": {
+      "raster_native_ultra_fps": [
+        61.5,
+        41.9,
+        22.2
+      ],
+      "ray_tracing_native_ultra_fps": [
+        30.4,
+        20.7,
+        9.5
+      ]
+    },
+    "Radeon RX 6650 XT": {
+      "raster_native_ultra_fps": [
+        64.3,
+        38.0,
+        19.0
+      ],
+      "ray_tracing_native_ultra_fps": [
+        15.5,
+        9.2,
+        3.4
+      ]
+    },
+    "Radeon RX 6600 XT": {
+      "raster_native_ultra_fps": [
+        62.7,
+        40.7,
+        17.3
+      ],
+      "ray_tracing_native_ultra_fps": [
+        17.2,
+        9.1,
+        3.4
+      ]
+    },
+    "Radeon RX 6600": {
+      "raster_native_ultra_fps": [
+        51.9,
+        24.8,
+        14.5
+      ],
+      "ray_tracing_native_ultra_fps": [
+        12.8,
+        7.7,
+        3.1
+      ]
+    },
+    "GeForce RTX 3050": {
+      "raster_native_ultra_fps": [
+        44.6,
+        29.8,
+        12.6
+      ],
+      "ray_tracing_native_ultra_fps": [
+        19.6,
+        12.6,
+        4.5
+      ]
+    }
+  },
+  "cpu": {
+    "Ryzen 7 9850X3D": {
+      "gaming_1080p_percent": 100.0,
+      "single_thread_app_percent": 93.2,
+      "multi_thread_app_percent": 54.8
+    },
+    "Ryzen 7 9800X3D": {
+      "gaming_1080p_percent": 97.0,
+      "single_thread_app_percent": 87.6,
+      "multi_thread_app_percent": 54.7
+    },
+    "Ryzen 9 9950X3D": {
+      "gaming_1080p_percent": 95.7,
+      "single_thread_app_percent": 92.8,
+      "multi_thread_app_percent": 96.2
+    },
+    "Ryzen 9 9900X3D": {
+      "gaming_1080p_percent": 86.9,
+      "single_thread_app_percent": 90.8,
+      "multi_thread_app_percent": 74.1
+    },
+    "Ryzen 7 7800X3D": {
+      "gaming_1080p_percent": 85.6,
+      "single_thread_app_percent": 77.3,
+      "multi_thread_app_percent": 42.8
+    },
+    "Ryzen 9 7950X3D": {
+      "gaming_1080p_percent": 83.9,
+      "single_thread_app_percent": 85.4,
+      "multi_thread_app_percent": 81.8
+    },
+    "Ryzen 5 7600X3D": {
+      "gaming_1080p_percent": 80.6,
+      "single_thread_app_percent": 73.2,
+      "multi_thread_app_percent": 31.8
+    },
+    "Core i9-14900K": {
+      "gaming_1080p_percent": 78.2,
+      "single_thread_app_percent": 95.4,
+      "multi_thread_app_percent": 80.7
+    },
+    "Core Ultra 7 270K Plus": {
+      "gaming_1080p_percent": 77.5,
+      "single_thread_app_percent": 100.0,
+      "multi_thread_app_percent": 91.9
+    },
+    "Ryzen 7 7900X3D": {
+      "gaming_1080p_percent": 77.1
+    },
+    "Ryzen 9 9950X": {
+      "gaming_1080p_percent": 76.9,
+      "single_thread_app_percent": 93.3,
+      "multi_thread_app_percent": 93.0
+    },
+    "Core i9-13900K": {
+      "gaming_1080p_percent": 76.8,
+      "single_thread_app_percent": 92.4,
+      "multi_thread_app_percent": 77.9
+    },
+    "Core i7-14700K": {
+      "gaming_1080p_percent": 76.4,
+      "single_thread_app_percent": 90.1,
+      "multi_thread_app_percent": 72.2
+    },
+    "Core i7-13700K": {
+      "gaming_1080p_percent": 75.8,
+      "single_thread_app_percent": 86.7,
+      "multi_thread_app_percent": 64.5
+    },
+    "Ryzen 9 9900X": {
+      "gaming_1080p_percent": 73.9,
+      "single_thread_app_percent": 92.2,
+      "multi_thread_app_percent": 73.7
+    },
+    "Core Ultra 5 250K Plus": {
+      "gaming_1080p_percent": 73.3,
+      "single_thread_app_percent": 94.0,
+      "multi_thread_app_percent": 68.2
+    },
+    "Core i5-14600K": {
+      "gaming_1080p_percent": 72.8,
+      "single_thread_app_percent": 85.8,
+      "multi_thread_app_percent": 51.9
+    },
+    "Ryzen 5 9600X": {
+      "gaming_1080p_percent": 72.6
+    },
+    "Core Ultra 9 285K": {
+      "gaming_1080p_percent": 71.8,
+      "single_thread_app_percent": 98.5,
+      "multi_thread_app_percent": 85.3
+    },
+    "Ryzen 9 7950X": {
+      "gaming_1080p_percent": 71.0,
+      "single_thread_app_percent": 85.2,
+      "multi_thread_app_percent": 84.6
+    },
+    "Core i5-13600K": {
+      "gaming_1080p_percent": 70.9,
+      "single_thread_app_percent": 82.4,
+      "multi_thread_app_percent": 48.3
+    },
+    "Ryzen 7 7700X": {
+      "gaming_1080p_percent": 70.6,
+      "single_thread_app_percent": 84.0,
+      "multi_thread_app_percent": 45.0
+    },
+    "Core Ultra 7 265K": {
+      "gaming_1080p_percent": 70.3,
+      "single_thread_app_percent": 96.8,
+      "multi_thread_app_percent": 75.9
+    },
+    "Ryzen 9 7900X": {
+      "gaming_1080p_percent": 69.2
+    },
+    "Ryzen 5 7600X": {
+      "gaming_1080p_percent": 67.3,
+      "single_thread_app_percent": 71.5,
+      "multi_thread_app_percent": 30.1
+    },
+    "Core Ultra 5 245K": {
+      "gaming_1080p_percent": 67.1,
+      "single_thread_app_percent": 92.5,
+      "multi_thread_app_percent": 53.6
+    },
+    "Core i7-12700K": {
+      "gaming_1080p_percent": 65.8,
+      "single_thread_app_percent": 79.7,
+      "multi_thread_app_percent": 49.9
+    },
+    "Core Ultra 5 225": {
+      "gaming_1080p_percent": 62.5,
+      "single_thread_app_percent": 87.3,
+      "multi_thread_app_percent": 36.7
+    },
+    "Core i5-12600K": {
+      "gaming_1080p_percent": 60.8,
+      "single_thread_app_percent": 78.6,
+      "multi_thread_app_percent": 38.0
+    },
+    "Core i5-14400": {
+      "gaming_1080p_percent": 58.0,
+      "single_thread_app_percent": 75.4,
+      "multi_thread_app_percent": 31.4
+    },
+    "Ryzen 9 9950X3D2": {
+      "single_thread_app_percent": 92.2,
+      "multi_thread_app_percent": 100.0
+    },
+    "Ryzen 9 7900X3D": {
+      "single_thread_app_percent": 83.0,
+      "multi_thread_app_percent": 58.9
+    },
+    "Core i5-13400F": {
+      "single_thread_app_percent": 74.0,
+      "multi_thread_app_percent": 32.0
+    },
+    "Core i3-13100F": {
+      "single_thread_app_percent": 71.0
+    },
+    "Ryzen 7 7700X3D": {
+      "single_thread_app_percent": 70.2,
+      "multi_thread_app_percent": 40.0
+    },
+    "Core i5-12400F": {
+      "single_thread_app_percent": 69.5,
+      "multi_thread_app_percent": 24.0
+    },
+    "Core i3-12100F (DDR4-3200)": {
+      "single_thread_app_percent": 67.3
+    },
+    "Ryzen 7 5700X": {
+      "single_thread_app_percent": 67.0,
+      "multi_thread_app_percent": 29.5
+    },
+    "Ryzen 7 5800X3D": {
+      "single_thread_app_percent": 65.9,
+      "multi_thread_app_percent": 33.3
+    },
+    "Ryzen 5 5500": {
+      "single_thread_app_percent": 60.0,
+      "multi_thread_app_percent": 21.9
+    },
+    "Core i3-14100F (DDR4-3200)": {
+      "multi_thread_app_percent": 19.2
+    }
+  }
+}

@@ -93,7 +93,7 @@ class BudgetBandsTest extends TestCase
         // forces the 4K band to price higher than the 1080p one.
         $part('cpu', 'AMD Ryzen 7 2700X', 219.99, ['cores' => 8, 'threads' => 8], ['socket' => 'AM4']);
 
-        $part('motherboard', 'ASRock A520M-HVS', 43.37, ['memory_type' => 'DDR4'], ['socket' => 'AM4']);
+        $part('motherboard', 'ASRock A520M-HVS', 43.37, ['memory_type' => 'DDR4', 'form_factor' => 'Micro-ATX'], ['socket' => 'AM4']);
         // `capacity` is the field specCapacityGb()/ramCapacityGb() read. Note
         // viablePool('ram') reads it directly while passesSpecFloor() falls back
         // to the product name, so a kit must carry it to be quotable at all.
@@ -139,26 +139,30 @@ class BudgetBandsTest extends TestCase
         // both resolutions with these rows present.
         // ---------------------------------------------------------------------
         $part('cpu', 'Intel Core Ultra 5 225F', 138.97, ['cores' => 10, 'threads' => 10, 'tdp' => 65], ['socket' => 'LGA1851']);
-        $part('motherboard', 'ASRock H810M-H', 71.99, ['socketCPU' => 'LGA1851', 'memorySlots' => 2], ['socket' => 'LGA1851', 'memory_type' => 'DDR5']);
+        $part('motherboard', 'ASRock H810M-H', 71.99, ['socketCPU' => 'LGA1851', 'memorySlots' => 2, 'form_factor' => 'Micro-ATX'], ['socket' => 'LGA1851', 'memory_type' => 'DDR5']);
         $part('ram', 'Crucial Pro 32 GB DDR5 5600', 284.00, ['capacity' => '32GB', 'speed' => 'DDR5-5600', 'type' => 'DDR5', 'modules' => '2 x 16GB'], ['memory_type' => 'DDR5']);
         $part('storage', 'Silicon Power Ace A5X 1TB', 57.99, ['capacity' => '1TB', 'type' => 'NVMe']);
-        $part('case', 'Thermaltake View 170 ARGB', 50.47, ['psu_shroud' => true]);
+        $part('case', 'Thermaltake View 170 ARGB', 50.47, [
+            'psu_shroud' => true,
+            'max_gpu_length' => '44 cm',
+            'supported_form_factors' => ['ATX', 'Micro-ATX', 'Mini-ITX'],
+        ]);
         $part('cooler', 'ID-COOLING FROSTFLOW X', 44.99, ['type' => 'Air', 'tdp' => 150]);
         $part('psu', 'Gigabyte P850GM', 63.94, ['wattage' => 850]);
         $part('psu', 'Gigabyte UD1000GM PG5 V2', 89.99, ['wattage' => 1000]);
 
         // Tier 1 - 1080p medium settings, NOT AAA-high. Must never satisfy the
         // 1080p band.
-        $part('gpu', 'Sparkle ELF Arc A380', 159.49, ['memory' => '6GB'], ['chipset' => 'Arc A380']);
+        $part('gpu', 'Sparkle ELF Arc A380', 159.49, ['memory' => '6GB', 'length' => '171 mm'], ['chipset' => 'Arc A380']);
 
         // Tier 2 - the 1080p AAA-high floor.
-        $part('gpu', 'ASRock Challenger SE OC Arc A750', 240.72, ['memory' => '8GB'], ['chipset' => 'Arc A750']);
+        $part('gpu', 'ASRock Challenger SE OC Arc A750', 240.72, ['memory' => '8GB', 'length' => '300 mm'], ['chipset' => 'Arc A750']);
 
         // Tier 3 - the 1440p AAA-high floor.
-        $part('gpu', 'Sapphire PULSE Radeon RX 9060 XT', 389.99, ['memory' => '8GB'], ['chipset' => 'Radeon RX 9060 XT']);
+        $part('gpu', 'Sapphire PULSE Radeon RX 9060 XT', 389.99, ['memory' => '8GB', 'length' => '304 mm'], ['chipset' => 'Radeon RX 9060 XT']);
 
         // Tier 5 - the 4K AAA-high floor.
-        $part('gpu', 'Gigabyte GAMING OC Radeon RX 9070 GRE', 503.94, ['memory' => '12GB'], ['chipset' => 'Radeon RX 9070 GRE']);
+        $part('gpu', 'Gigabyte GAMING OC Radeon RX 9070 GRE', 503.94, ['memory' => '12GB', 'length' => '312 mm'], ['chipset' => 'Radeon RX 9070 GRE']);
     }
 
     protected function setUp(): void
@@ -166,6 +170,23 @@ class BudgetBandsTest extends TestCase
         parent::setUp();
 
         $this->seedCatalogue();
+    }
+
+    private function makeCaseForPolicy(string $name, float $price, array $specs = []): Component
+    {
+        return Component::create([
+            'category_id' => Category::query()->where('slug', 'case')->value('id'),
+            'manufacturer_id' => Manufacturer::query()->value('id'),
+            'name' => $name,
+            'slug' => 'case-policy-'.uniqid(),
+            'price' => $price,
+            'currency' => 'GBP',
+            'stock' => 1,
+            'active' => true,
+            'specs' => $specs,
+            'source_url' => 'https://example.com/case',
+            'price_checked_at' => now(),
+        ]);
     }
 
     /**
@@ -187,6 +208,85 @@ class BudgetBandsTest extends TestCase
         $this->assertArrayHasKey('1080p', $bands);
         $this->assertArrayHasKey('1440p', $bands);
         $this->assertArrayHasKey('4k', $bands);
+    }
+
+    public function test_verified_shroud_families_accept_supplier_names_without_brand_prefixes(): void
+    {
+        $service = app(AIRecommendationService::class);
+        $method = new \ReflectionMethod($service, 'acceptableCase');
+        $method->setAccessible(true);
+
+        foreach ([
+            'Pure Base 600',
+            'LIGHT BASE 900 FX White',
+            'Forge 112R',
+            'MAG FORGE 320R AIRFLOW',
+            'AP201 ASUS PRIME CASE TG',
+            'ProArt PA602 Wood Edition Modern Black',
+            'ROG Strix Helios II GX601S',
+            'Prime AP303 Mesh',
+        ] as $name) {
+            $this->assertTrue(
+                $method->invoke($service, $this->makeCaseForPolicy($name, 100.0)),
+                "{$name} should match its already verified shrouded case family."
+            );
+        }
+
+        $this->assertFalse(
+            $method->invoke($service, $this->makeCaseForPolicy('Pure Base 600', 49.99)),
+            'The existing minimum case price still applies.'
+        );
+        $this->assertFalse(
+            $method->invoke($service, $this->makeCaseForPolicy('Pure Base 600', 100.0, ['psu_shroud' => false])),
+            'Explicitly missing PSU shrouds must continue to fail closed.'
+        );
+    }
+
+    public function test_budget_trim_cannot_reintroduce_a_case_below_the_floor(): void
+    {
+        $service = app(AIRecommendationService::class);
+        $valid = $this->makeCaseForPolicy('Pure Base 600', 100.0);
+        $cheap = $this->makeCaseForPolicy('Pure Base 600', 20.0, ['psu_shroud' => true]);
+        $selection = [
+            'case' => ['id' => $valid->id, 'name' => $valid->name, 'price' => 100.0],
+        ];
+
+        $trim = new \ReflectionMethod($service, 'trimToCap');
+        $trim->setAccessible(true);
+        $trim->invoke($service, $selection, ['case' => collect([$valid, $cheap])], 50.0, null, false);
+
+        $trimmed = new \ReflectionProperty($service, 'trimmedSelection');
+        $trimmed->setAccessible(true);
+
+        $this->assertSame(
+            (int) $valid->id,
+            (int) $trimmed->getValue($service)['case']['id'],
+            'Budget trimming must not restore a case that the original picker rejected.'
+        );
+    }
+
+    public function test_publish_gate_rejects_a_case_below_the_quality_floor(): void
+    {
+        $service = app(AIRecommendationService::class);
+        $case = $this->makeCaseForPolicy('Pure Base 600', 49.99);
+        $gate = new \ReflectionMethod($service, 'attachPublishGate');
+        $gate->setAccessible(true);
+
+        $result = $gate->invoke($service, [
+            'components' => [
+                'case' => ['id' => $case->id, 'name' => $case->name, 'price' => 49.99],
+            ],
+            'complete' => true,
+            'budget' => 0,
+            'total' => 100,
+            'floorDegradations' => [],
+        ]);
+
+        $this->assertFalse($result['qualityGate']['publishable']);
+        $this->assertContains(
+            'The selected case must cost at least GBP 50 and have a verified PSU shroud.',
+            $result['qualityGate']['blockers']
+        );
     }
 
     public function test_every_band_is_measured_and_not_inverted(): void
@@ -410,6 +510,20 @@ class BudgetBandsTest extends TestCase
         $this->assertEquals((float) $budget, $response->json('budget_used'));
         $this->assertFalse($response->json('notice.raised'));
         $this->assertSame('', $response->json('notice.message'));
+    }
+
+    public function test_an_ideal_recommendation_with_missing_parts_is_incomplete(): void
+    {
+        Component::query()->whereNotIn('category_id', Category::query()->where('slug', 'cpu')->select('id'))
+            ->update(['stock' => 0]);
+
+        $this->postJson('/builder/ai', [
+            'budget' => 1500,
+            'purpose' => 'gaming',
+            'resolution' => '1440P',
+        ])->assertOk()
+            ->assertJsonPath('budget.complete', false)
+            ->assertJsonPath('ideal.complete', false);
     }
 
     public function test_ai_build_generation_accepts_every_supported_purpose(): void

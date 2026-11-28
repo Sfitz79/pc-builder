@@ -31,7 +31,7 @@ class PremiumCatalogueTest extends TestCase
         $this->assertIsArray($this->catalogue, 'The premium catalogue is not valid JSON.');
     }
 
-    public function test_every_usage_type_has_five_systems_in_each_of_the_three_tiers(): void
+    public function test_every_usage_type_has_available_systems_in_each_of_the_three_tiers(): void
     {
         $workloads = config('workloads.workloads');
         $segments = config('workloads.segments');
@@ -47,7 +47,8 @@ class PremiumCatalogueTest extends TestCase
         foreach (['gaming', 'egaming', 'streaming', 'creation'] as $usageType) {
             foreach (['1080p', '1440p', '4k'] as $tier) {
                 $cell = $this->cell($usageType, $tier);
-                $this->assertCount(5, $cell['systems'], sprintf('%s / %s must offer exactly five systems.', $usageType, $tier));
+                $this->assertGreaterThanOrEqual(1, count($cell['systems']), sprintf('%s / %s must offer at least one verified system.', $usageType, $tier));
+                $this->assertLessThanOrEqual(5, count($cell['systems']), sprintf('%s / %s must not exceed five systems.', $usageType, $tier));
             }
         }
     }
@@ -75,6 +76,20 @@ class PremiumCatalogueTest extends TestCase
         }
     }
 
+    public function test_every_system_has_a_unique_reference_and_name(): void
+    {
+        $refs = [];
+        $names = [];
+        foreach ($this->catalogue['cells'] as $cell) {
+            foreach ($cell['systems'] as $system) {
+                $this->assertNotContains($system['ref'], $refs, 'System references must map to unique Shopify SKUs.');
+                $this->assertNotContains($system['name'], $names, 'System names must be unique in the storefront.');
+                $refs[] = $system['ref'];
+                $names[] = $system['name'];
+            }
+        }
+    }
+
     public function test_every_system_is_complete_and_carries_a_cpu_and_a_gpu(): void
     {
         foreach ($this->catalogue['cells'] as $cell) {
@@ -84,6 +99,36 @@ class PremiumCatalogueTest extends TestCase
                 $this->assertGreaterThanOrEqual(6, count($system['parts']), $system['ref'] . ' is not a complete system.');
                 $this->assertNotEmpty($system['name'], $system['ref'] . ' has no name.');
                 $this->assertNotEmpty($system['componentIds'], $system['ref'] . ' cannot be re-verified without part ids.');
+            }
+        }
+    }
+
+    public function test_every_component_has_a_customer_usable_name(): void
+    {
+        foreach ($this->catalogue['cells'] as $cell) {
+            foreach ($cell['systems'] as $system) {
+                foreach ($system['parts'] as $part) {
+                    $this->assertGreaterThanOrEqual(
+                        3,
+                        mb_strlen(trim((string) ($part['name'] ?? ''))),
+                        sprintf('%s has an unusable %s name.', $system['ref'], $part['category'] ?? 'component')
+                    );
+                }
+            }
+        }
+    }
+
+    public function test_recorded_part_prices_sum_to_the_sourced_parts_cost(): void
+    {
+        foreach ($this->catalogue['cells'] as $cell) {
+            foreach ($cell['systems'] as $system) {
+                $partsCost = array_sum(array_column($system['parts'], 'price'));
+                $this->assertEqualsWithDelta(
+                    (float) $system['partsCost'],
+                    $partsCost,
+                    0.02,
+                    $system['ref'] . ' has part prices that do not match its sourced parts cost.'
+                );
             }
         }
     }

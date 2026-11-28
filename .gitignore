@@ -99,3 +99,7 @@ price-fill.log
 serves), but its rotation backups are not. app/Support/premium-systems.json.bak-*
 app/Support/premium-systems.json.partial-*
 app/Support/*.bak-*
+
+# Private supplier trade feeds and derived offers
+/Price Feeds/
+/supplier-feed-integration/

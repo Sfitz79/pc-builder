@@ -158,7 +158,8 @@ Route::view('/components', 'info-page', [
 
 // Pre-built configurator listings (live catalogue prices with an honest
 // price-fluctuation disclaimer, per Boss decision 2026-09-29).
-Route::get('/prebuilts', [PrebuiltController::class, 'index'])->name('prebuilts');
+Route::redirect('/prebuilts', 'https://pctechguyonline.myshopify.com/collections/all')->name('prebuilts');
+Route::redirect('/catalogue', 'https://pctechguyonline.myshopify.com/collections/all')->name('catalogue');
 
 // Featured systems range: three closed axes (usage, resolution, tier).
 Route::get('/featured', [FeaturedController::class, 'index'])->name('featured');
@@ -171,7 +172,7 @@ Route::get('/builder/preset/{slug}', [PrebuiltController::class, 'preset'])->nam
 // dated price banner - while the catalogue database is unreachable; the preset
 // endpoint resolves parts live, because loading a build into the builder has to
 // use the real, sellable rows.
-Route::get('/premium', [PremiumCatalogueController::class, 'index'])->name('premium');
+Route::redirect('/premium', 'https://pctechguyonline.myshopify.com/collections/gaming-pcs')->name('premium');
 Route::get('/premium/{ref}/preset', [PremiumCatalogueController::class, 'preset'])->name('premium.preset');
 
 /*

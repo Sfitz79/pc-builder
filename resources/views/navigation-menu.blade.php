@@ -70,10 +70,10 @@
             </x-nav-link>
 
             <x-nav-link
-                :href="url('/prebuilts')"
+                :href="'https://pctechguyonline.myshopify.com/collections/all'"
                 :active="request()->routeIs('prebuilts')"
             >
-                Pre-Builts
+                PC Catalogue
             </x-nav-link>
 
             {{-- PCTG Business sub-brand, as its own badge rather than a text
@@ -136,4 +136,16 @@
             @endauth
         </div>
     </div>
+
+    <nav class="flex items-center gap-1 overflow-x-auto border-t border-white/5 px-3 py-2 lg:hidden" aria-label="Mobile primary">
+        <a
+            href="https://pctechguyonline.myshopify.com/collections/all"
+            class="shrink-0 rounded-xl px-3 py-2 text-sm font-medium transition-colors {{ request()->routeIs('prebuilts') ? 'bg-pctg-elevated text-white' : 'text-pctg-text-secondary hover:bg-pctg-elevated hover:text-white' }}"
+            @if (request()->routeIs('prebuilts')) aria-current="page" @endif
+        >PC Catalogue</a>
+        <a href="{{ $builderHref }}" class="shrink-0 rounded-xl px-3 py-2 text-sm font-medium text-pctg-text-secondary transition-colors hover:bg-pctg-elevated hover:text-white">{{ $builderLabel }}</a>
+        <a href="{{ url('/components') }}" class="shrink-0 rounded-xl px-3 py-2 text-sm font-medium text-pctg-text-secondary transition-colors hover:bg-pctg-elevated hover:text-white">Components</a>
+        <a href="{{ route('software') }}" class="shrink-0 rounded-xl px-3 py-2 text-sm font-medium text-pctg-text-secondary transition-colors hover:bg-pctg-elevated hover:text-white">Software</a>
+        <a href="{{ url('/support') }}" class="shrink-0 rounded-xl px-3 py-2 text-sm font-medium text-pctg-text-secondary transition-colors hover:bg-pctg-elevated hover:text-white">Support</a>
+    </nav>
 </header>

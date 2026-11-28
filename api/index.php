@@ -19,6 +19,30 @@
 |
 */
 
+// Runtime defaults in vercel.json are not exposed to this legacy PHP function.
+$runtimeDefaults = [
+    'APP_ENV' => 'production',
+    'APP_DEBUG' => 'false',
+    'APP_CONFIG_CACHE' => '/tmp/config.php',
+    'APP_EVENTS_CACHE' => '/tmp/events.php',
+    'APP_PACKAGES_CACHE' => '/tmp/packages.php',
+    'APP_ROUTES_CACHE' => '/tmp/routes.php',
+    'APP_SERVICES_CACHE' => '/tmp/services.php',
+    'VIEW_COMPILED_PATH' => '/tmp',
+    'LOG_CHANNEL' => 'stderr',
+    'SESSION_DRIVER' => 'cookie',
+    'CACHE_STORE' => 'array',
+    'QUEUE_CONNECTION' => 'sync',
+];
+
+foreach ($runtimeDefaults as $name => $value) {
+    if (getenv($name) === false || getenv($name) === '') {
+        putenv($name.'='.$value);
+        $_ENV[$name] = $value;
+        $_SERVER[$name] = $value;
+    }
+}
+
 // Normalise the server path so Laravel sees the app mounted at the web root.
 $_SERVER['SCRIPT_NAME']   = '/index.php';
 $_SERVER['SCRIPT_FILENAME'] = __DIR__ . '/../public/index.php';

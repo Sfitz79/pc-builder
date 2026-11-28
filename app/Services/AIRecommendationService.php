@@ -4,12 +4,16 @@ namespace App\Services;
 
 use App\Models\AiRecommendation;
 use App\Models\Category;
+use App\Models\CompatibilityRule;
 use App\Models\Component;
 use App\Services\GeminiService;
 use Illuminate\Support\Collection;
 
 class AIRecommendationService
 {
+    /** @var array<string, CompatibilityRule> */
+    protected array $compatibilityRuleCache = [];
+
     public function __construct(protected GeminiService $gemini)
     {
         $this->pricing = app(BuildPricingService::class);
@@ -591,7 +595,7 @@ class AIRecommendationService
 
             // Cheapest legal board for this socket.
             $board = $boardPool
-                ->filter(fn (Component $b) => $this->canonicalSocket($b) === $socket)
+                ->filter(fn (Component $b) => CatalogueGate::boardSocket((string) $b->name) === $socket)
                 ->sortBy('price')
                 ->first();
 
@@ -885,6 +889,17 @@ class AIRecommendationService
                 continue;
             }
 
+            if ($slug === 'gpu' && isset($selection['case']['id'])) {
+                $case = $this->selectedComponentModel('case', $selection, $pools);
+                $board = isset($selection['motherboard']['id'])
+                    ? $this->selectedComponentModel('motherboard', $selection, $pools)
+                    : null;
+                if ($case === null || (isset($selection['motherboard']['id']) && $board === null)) {
+                    continue;
+                }
+                $pool = $pool->filter(fn (Component $gpu) => $this->caseFitsComponents($case, $gpu, $board));
+            }
+
             $budget = $hardCap - (float) collect($selection)->sum('price');
 
             if ($budget <= 1.0) {
@@ -1113,6 +1128,20 @@ class AIRecommendationService
                 $pool = $pool->filter(fn (Component $c) => $this->gpuMeetsResolution($c, $resolution));
             }
 
+            if ($slug === 'case') {
+                $pool = $pool->filter(fn (Component $c) => $this->acceptableCase($c));
+                if (isset($this->trimmedSelection['gpu']['id'])) {
+                    $gpu = $this->selectedComponentModel('gpu', $this->trimmedSelection, $pools);
+                    $board = isset($this->trimmedSelection['motherboard']['id'])
+                        ? $this->selectedComponentModel('motherboard', $this->trimmedSelection, $pools)
+                        : null;
+                    if ($gpu === null || (isset($this->trimmedSelection['motherboard']['id']) && $board === null)) {
+                        continue;
+                    }
+                    $pool = $pool->filter(fn (Component $case) => $this->caseFitsComponents($case, $gpu, $board));
+                }
+            }
+
             if ($slug === 'cpu' && $forceGpu) {
                 // CPU/GPU coherence. When the card is already chosen (the
                 // ordered list picks cpu first, so this applies on the dream
@@ -1153,6 +1182,16 @@ class AIRecommendationService
                 if ($chosenCpu !== null) {
                     $pool = $pool->filter(fn (Component $g) => $this->cpuCanFeedGpu($chosenCpu, $g));
                 }
+            }
+            if ($slug === 'gpu' && isset($this->trimmedSelection['case']['id'])) {
+                $case = $this->selectedComponentModel('case', $this->trimmedSelection, $pools);
+                $board = isset($this->trimmedSelection['motherboard']['id'])
+                    ? $this->selectedComponentModel('motherboard', $this->trimmedSelection, $pools)
+                    : null;
+                if ($case === null || (isset($this->trimmedSelection['motherboard']['id']) && $board === null)) {
+                    continue;
+                }
+                $pool = $pool->filter(fn (Component $gpu) => $this->caseFitsComponents($case, $gpu, $board));
             }
 
             $current = $this->trimmedSelection[$slug];
@@ -1236,6 +1275,11 @@ class AIRecommendationService
     public function floorDegradations(): array
     {
         return $this->floorDegradations;
+    }
+
+    public function caseMeetsQualityPolicy(Component $component): bool
+    {
+        return $this->acceptableCase($component);
     }
 
 
@@ -1780,7 +1824,7 @@ class AIRecommendationService
 
         return [
             'components' => $components,
-            'total' => $this->pricing->completePrice($spent),
+            'total' => $this->pricing->completePriceForComponents($components),
             'remaining' => 0.0,
             'complete' => false,
         ];
@@ -1948,7 +1992,7 @@ class AIRecommendationService
      */
     protected function allInFor(array $components): float
     {
-        return $this->pricing->completePrice((float) collect($components)->sum('price'));
+        return $this->pricing->completePriceForComponents($components);
     }
 
     /**
@@ -2068,6 +2112,28 @@ class AIRecommendationService
 
             // Apply the quality floor so junk catalogue entries never ship.
             $pool = $this->viablePool($slug, $pool, $cpuBrand);
+
+            if ($slug === 'case' && isset($selection['gpu']['id'])) {
+                $gpu = $this->selectedComponentModel('gpu', $selection, $pools);
+                if ($gpu === null) {
+                    continue;
+                }
+                $pool = $pool->filter(fn (Component $case) => $this->caseFitsComponents($case, $gpu, null));
+                if ($pool->isEmpty()) {
+                    continue;
+                }
+            }
+
+            if ($slug === 'motherboard' && isset($selection['case']['id'])) {
+                $case = $this->selectedComponentModel('case', $selection, $pools);
+                if ($case === null) {
+                    continue;
+                }
+                $pool = $pool->filter(fn (Component $board) => $this->caseFitsComponents($case, null, $board));
+                if ($pool->isEmpty()) {
+                    continue;
+                }
+            }
 
             // PSU floor (boss directive 2026-09-27): never ship below the
             // resolution minimum (750W on 1080p, 850W on 1440p, 1000W on 4K)
@@ -2456,8 +2522,8 @@ class AIRecommendationService
 
         return [
             'components' => $selection,
-            'total' => $this->pricing->completePrice($spent),
-            'remaining' => round(max(0, $budget - $this->pricing->completePrice($spent)), 2),
+            'total' => $this->pricing->completePriceForComponents($selection),
+            'remaining' => round(max(0, $budget - $this->pricing->completePriceForComponents($selection)), 2),
         ];
     }
 
@@ -2475,7 +2541,14 @@ class AIRecommendationService
         $cpuSocket = null;
         $cpuBrand = null;
 
-        foreach ($pools as $slug => $pool) {
+        $ordered = array_merge(
+            array_values(array_diff(array_keys($pools), ['motherboard', 'cooler'])),
+            ['motherboard', 'cooler']
+        );
+
+        foreach ($ordered as $slug) {
+            $pool = $pools[$slug] ?? collect();
+
             if ($pool->isEmpty()) {
                 continue;
             }
@@ -2492,6 +2565,17 @@ class AIRecommendationService
             }
 
             $pool = $this->viablePool($slug, $pool, $cpuBrand);
+
+            if ($slug === 'motherboard' && isset($selection['case']['id'])) {
+                $case = $this->selectedComponentModel('case', $selection, $pools);
+                if ($case === null) {
+                    continue;
+                }
+                $pool = $pool->filter(fn (Component $board) => $this->caseFitsComponents($case, null, $board));
+                if ($pool->isEmpty()) {
+                    continue;
+                }
+            }
 
             // PSU floor (boss directive 2026-09-27): even the cheapest system
             // must respect the resolution minimum (750W/850W/1000W). This
@@ -2520,15 +2604,8 @@ class AIRecommendationService
 
             $pick = $pool->sortBy('price')->first();
 
-            if ($slug === 'motherboard' && $cpuSocket !== null) {
-                $fitting = $pool
-                    ->filter(fn (Component $component) => $component->socket === $cpuSocket)
-                    ->sortBy('price')
-                    ->first();
-
-                if ($fitting !== null) {
-                    $pick = $fitting;
-                }
+            if ($slug === 'motherboard') {
+                $pick = $this->cheapestCompatibleMotherboard($pool, $cpuSocket);
             }
 
             if ($pick === null) {
@@ -2561,7 +2638,7 @@ class AIRecommendationService
 
         return [
             'components' => $selection,
-            'total' => $this->pricing->completePrice($spent),
+            'total' => $this->pricing->completePriceForComponents($selection),
             'remaining' => 0.0,
         ];
     }
@@ -2740,10 +2817,8 @@ class AIRecommendationService
 
             $pick = $pool->sortBy('price')->first();
 
-            if ($slug === 'motherboard' && $cpuSocket !== null) {
-                $fitting = $pool->filter(fn (Component $c) => $c->socket === $cpuSocket)
-                    ->sortBy('price')->first();
-                $pick = $fitting ?? $pick;
+            if ($slug === 'motherboard') {
+                $pick = $this->cheapestCompatibleMotherboard($pool, $cpuSocket);
             }
 
             if ($pick === null) {
@@ -2781,7 +2856,7 @@ class AIRecommendationService
 
         return [
             'components' => $selection,
-            'total' => $this->pricing->completePrice($spent),
+            'total' => $this->pricing->completePriceForComponents($selection),
         ];
     }
 
@@ -2952,7 +3027,7 @@ class AIRecommendationService
     {
         $components = $build['components'] ?? [];
         $spent = (float) collect($components)->sum('price');
-        $total = $this->pricing->completePrice($spent);
+        $total = $this->pricing->completePriceForComponents($components);
         $overBudget = $budget > 0 ? round(max(0.0, $total - $budget), 2) : 0.0;
 
         $explanation = null;
@@ -3017,7 +3092,7 @@ class AIRecommendationService
             'components' => $components,
             'total' => $total,
             'remaining' => round(max(0, $budget - $total), 2),
-            'complete' => true,
+            'complete' => $this->isComplete($components, $apuWarning && $this->hasApuComponents($components)),
             'mode' => $mode,
             'apuWarning' => $apuWarning,
             'cheapestOption' => $overBudget > 0,
@@ -3062,6 +3137,16 @@ class AIRecommendationService
 
         foreach ($degradations as $slug => $note) {
             $blockers[] = 'The ' . $slug . ' spec floor had to be relaxed to build this: ' . $note;
+        }
+
+        $case = $components['case'] ?? null;
+        $caseComponent = $case instanceof Component
+            ? $case
+            : (is_array($case) && isset($case['id'])
+                ? Component::query()->find((int) $case['id'])
+                : null);
+        if ($caseComponent === null || ! $this->acceptableCase($caseComponent)) {
+            $blockers[] = 'The selected case must cost at least GBP 50 and have a verified PSU shroud.';
         }
 
         // We state a memory speed in the spec sheet, so the build-time floor
@@ -3208,10 +3293,10 @@ class AIRecommendationService
         $cpuSocket = null;
 
         // Socket-locked categories come after the CPU so they can be matched.
-        $ordered = array_merge(
-            array_values(array_diff(array_keys($pools), ['motherboard', 'cooler'])),
-            ['motherboard', 'cooler']
-        );
+        $ordered = array_values(array_unique(array_merge(
+            ['cpu', 'gpu', 'case', 'motherboard', 'ram', 'storage', 'psu', 'cooler'],
+            array_keys($pools)
+        )));
 
         foreach ($ordered as $slug) {
             $pool = $pools[$slug] ?? collect();
@@ -3229,6 +3314,24 @@ class AIRecommendationService
             // build and relax-to-cheapest fallbacks.
             if ($slug === 'case') {
                 $pool = $pool->filter(fn (Component $component) => $this->acceptableCase($component));
+                if (isset($selection['gpu']['id'])) {
+                    $gpu = $this->selectedComponentModel('gpu', $selection, $pools);
+                    if ($gpu === null) {
+                        continue;
+                    }
+                    $pool = $pool->filter(fn (Component $case) => $this->caseFitsComponents($case, $gpu, null));
+                }
+                if ($pool->isEmpty()) {
+                    continue;
+                }
+            }
+
+            if ($slug === 'motherboard' && isset($selection['case']['id'])) {
+                $case = $this->selectedComponentModel('case', $selection, $pools);
+                if ($case === null) {
+                    continue;
+                }
+                $pool = $pool->filter(fn (Component $board) => $this->caseFitsComponents($case, null, $board));
                 if ($pool->isEmpty()) {
                     continue;
                 }
@@ -3266,6 +3369,14 @@ class AIRecommendationService
                 }
             }
 
+            if ($slug === 'ram') {
+                $board = ($pools['motherboard'] ?? collect())->firstWhere('id', $selection['motherboard']['id'] ?? null);
+                $pool = $this->idealMemoryPool($pool, $board, $cpuSocket);
+                if ($pool->isEmpty()) {
+                    continue;
+                }
+            }
+
             if ($this->socketLocked($slug)) {
                 if ($cpuSocket === null) {
                     continue;
@@ -3298,7 +3409,7 @@ class AIRecommendationService
             ];
 
             if ($slug === 'cpu') {
-                $cpuSocket = $pick->socket;
+                $cpuSocket = $this->canonicalSocket($pick);
             }
 
             $spent += (float) $pick->price;
@@ -3310,7 +3421,7 @@ class AIRecommendationService
         return $this->decorateBuild(
             [
                 'components' => $selection,
-                'total' => $this->pricing->completePrice($spent),
+                'total' => $this->pricing->completePriceForComponents($selection),
                 'remaining' => 0.0,
             ],
             0,
@@ -3820,6 +3931,46 @@ class AIRecommendationService
     }
 
     /**
+     * Resolve a selected part back to its already-built pool row.
+     *
+     * @param  array<string, array<string, mixed>>  $selection
+     * @param  array<string, Collection<int, Component>>  $pools
+     */
+    protected function selectedComponentModel(string $slug, array $selection, array $pools): ?Component
+    {
+        $id = $selection[$slug]['id'] ?? null;
+        if (! $id) {
+            return null;
+        }
+
+        return ($pools[$slug] ?? collect())->first(
+            fn (Component $component) => (int) $component->id === (int) $id
+        );
+    }
+
+    protected function caseFitsComponents(Component $case, ?Component $gpu, ?Component $board): bool
+    {
+        $caseData = $case->toArray();
+
+        if ($gpu !== null && ! $this->compatibilityRule('clearance_check')->evaluate([
+            'gpu' => $gpu->toArray(),
+            'case' => $caseData,
+        ])) {
+            return false;
+        }
+
+        return $board === null || $this->compatibilityRule('form_factor_match')->evaluate([
+            'motherboard' => $board->toArray(),
+            'case' => $caseData,
+        ]);
+    }
+
+    protected function compatibilityRule(string $type): CompatibilityRule
+    {
+        return $this->compatibilityRuleCache[$type] ??= new CompatibilityRule(['rule_type' => $type]);
+    }
+
+    /**
      * Whether a component physically fits the CPU socket. Motherboards declare
      * the socket directly; coolers declare a supported_sockets spec list.
      * A cooler with no known socket list stays eligible (the compatibility
@@ -3828,7 +3979,9 @@ class AIRecommendationService
     protected function fitsSocket(string $slug, Component $component, ?string $cpuSocket): bool
     {
         if ($slug === 'motherboard') {
-            return $component->socket === $cpuSocket;
+            return $cpuSocket !== null
+                && $cpuSocket !== ''
+                && CatalogueGate::boardSocket((string) $component->name) === $cpuSocket;
         }
 
         if ($slug === 'cooler') {
@@ -3844,11 +3997,37 @@ class AIRecommendationService
         return true;
     }
 
+    protected function cheapestCompatibleMotherboard(Collection $pool, ?string $cpuSocket): ?Component
+    {
+        if ($cpuSocket === null || $cpuSocket === '') {
+            return null;
+        }
+
+        return $pool
+            ->filter(fn (Component $component) => $this->fitsSocket('motherboard', $component, $cpuSocket))
+            ->sortBy('price')
+            ->first();
+    }
+
     /**
      * The RAM generation a CPU socket implies (mainstream consumer sockets).
      * Returns null when the socket is unknown/unmapped so the pool is not
      * filtered (unknown sockets fall back to the existing compatibility rules).
      */
+    protected function idealMemoryPool(Collection $pool, ?Component $board, ?string $cpuSocket): Collection
+    {
+        $specs = $board?->specs ?? [];
+        $declared = (string) ($board?->memory_type ?: ($specs['memory_type'] ?? $specs['type'] ?? ''));
+        $generation = preg_match('/DDR\s?([45])/i', $declared, $match) === 1
+            ? 'DDR'.$match[1]
+            : $this->ramGenerationForSocket($cpuSocket);
+        if ($generation === null) {
+            return collect();
+        }
+        return $pool->filter(fn (Component $ram) => $this->ramGenerationKnown($ram)
+            && $this->ramGenerationMatches($ram, $generation));
+    }
+
     protected function ramGenerationForSocket(?string $cpuSocket): ?string
     {
         $socket = strtoupper((string) $cpuSocket);
@@ -3913,6 +4092,8 @@ class AIRecommendationService
         $specs = $ram->specs ?? [];
 
         return strtoupper(implode(' ', [
+            (string) $ram->memory_type,
+            (string) $ram->memory_speed,
             (string) ($specs['type'] ?? ''),
             (string) ($specs['speed'] ?? ''),
             (string) $ram->name,
@@ -4696,12 +4877,12 @@ class AIRecommendationService
             'DEEPCOOL CG540', 'DEEPCOOL MATREXX 40', 'DEEPCOOL MACUBE 110',
             'DEEPCOOL MATREXX 50', 'DEEPCOOL CH510', 'DEEPCOOL CC360',
             // MSI MAG FORGE mainstream (NOT PANO â€” dual-chamber, no full shroud).
-            'MSI MAG FORGE 112R', 'MSI MAG FORGE 120A', 'MSI MAG FORGE 320R',
+            'MSI MAG FORGE 112R', 'FORGE 112R', 'MSI MAG FORGE 120A', 'MSI MAG FORGE 320R', 'FORGE 320R',
             'MSI MAG FORGE 321R', 'MSI MAG FORGE M100A', 'MSI MAG FORGE 110R',
             'MSI MAG FORGE 100A', 'MSI MAG FORGE 100R',
             // be quiet! mainstream.
-            'BE QUIET! PURE BASE 501', 'BE QUIET! PURE BASE 600', 'BE QUIET! PURE BASE 802',
-            'BE QUIET! LIGHT BASE 500', 'BE QUIET! LIGHT BASE 600', 'BE QUIET! LIGHT BASE 900',
+            'BE QUIET! PURE BASE 501', 'BE QUIET! PURE BASE 600', 'PURE BASE 600', 'BE QUIET! PURE BASE 802',
+            'BE QUIET! LIGHT BASE 500', 'BE QUIET! LIGHT BASE 600', 'BE QUIET! LIGHT BASE 900', 'LIGHT BASE 900',
             'BE QUIET! DARK BASE PRO 901', 'BE QUIET! SILENT BASE 802',
             // Cooler Master mainstream.
             'COOLER MASTER MASTERBOX TD500', 'COOLER MASTER QUBE 540',
@@ -4714,9 +4895,9 @@ class AIRecommendationService
             'ENDORFY VENTUM 200', 'ENDORFY VENTUM 210', 'GAMDIAS', 'DARKFLASH',
             'MUSETEX NN8', 'OKINOS', 'BGEARS', 'DIYPC', 'SAMA SV01',
             // Asus mainstream.
-            'ASUS PRIME AP201', 'ASUS PRIME AP202', 'ASUS PRIME AP303',
+            'ASUS PRIME AP201', 'AP201 ASUS PRIME', 'ASUS PRIME AP202', 'ASUS PRIME AP303', 'PRIME AP303',
             'ASUS TUF GAMING GT502', 'ASUS TUF GAMING GT302', 'ASUS PROART PA401',
-            'ASUS PROART PA602', 'ASUS ROG STRIX HELIOS',
+            'ASUS PROART PA602', 'PROART PA602', 'ASUS ROG STRIX HELIOS', 'ROG STRIX HELIOS',
             // Silverstone mainstream (NOT Sugo/SG cubes).
             'SILVERSTONE FLP01', 'SILVERSTONE FLP02', 'SILVERSTONE RM52',
             // Jonsbo mainstream towers only (NOT C6/D31/N-series cubes).

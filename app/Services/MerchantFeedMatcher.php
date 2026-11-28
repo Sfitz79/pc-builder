@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use Closure;
+
 /**
  * Match normalised Awin feed rows to catalogue components by identity.
  *
@@ -34,6 +36,52 @@ class MerchantFeedMatcher
 
     /** @var list<string> */
     public const CONFIDENCE_ORDER = [self::CONFIDENCE_HIGH, self::CONFIDENCE_MEDIUM, self::CONFIDENCE_LOW];
+
+    /**
+     * Build a cheap pre-filter for large supplier feeds. The full matcher still
+     * makes the final identity decision after parsing accepted rows.
+     *
+     * @param iterable<int, \App\Models\Component|array<string, mixed>> $components
+     */
+    public function candidateRowFilter(iterable $components): Closure
+    {
+        $gtins = [];
+        $mpns = [];
+        $names = [];
+
+        foreach ($components as $component) {
+            $described = $this->describe($component);
+            foreach ($this->gtinCandidates($described['specs'], $described['sku']) as $gtin) {
+                $gtins[$gtin] = true;
+            }
+
+            $mpn = $this->normKey($described['specs']['mpn'] ?? null);
+            if ($mpn !== null) {
+                $mpns[$mpn] = true;
+            }
+
+            $name = $this->normName($described['name']);
+            if ($name !== null) {
+                $names[$name] = true;
+            }
+        }
+
+        return function (array $row) use ($gtins, $mpns, $names): bool {
+            $gtin = $this->digits($row['gtin'] ?? null);
+            if ($gtin !== null && isset($gtins[$gtin])) {
+                return true;
+            }
+
+            $mpn = $this->normKey($row['mpn'] ?? null);
+            if ($mpn !== null && isset($mpns[$mpn])) {
+                return true;
+            }
+
+            $name = $this->normName($row['name'] ?? null);
+
+            return $name !== null && isset($names[$name]);
+        };
+    }
 
     /**
      * @param  iterable<array<string, mixed>>  $feedRows  rows from AwinFeedService::parseFeed()

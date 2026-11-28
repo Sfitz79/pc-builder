@@ -123,11 +123,20 @@ if ($SkipMerchant) { $flagStr += ' --skip-merchant-check' }
 Push-Location $root
 try {
     Write-Host "Running: components:refresh-prices --ids-file=$BatchFile$flagStr -> $logFile"
-    # stdout+stderr go straight to the log file via cmd's redirection so the
-    # Symfony progress bar (stderr) never becomes a PowerShell NativeCommandError
-    # and never kills php mid-run.
-    cmd /c "php artisan components:refresh-prices --ids-file=`"$BatchFile`"$flagStr > `"$logFile`" 2>&1"
-    $code = $LASTEXITCODE
+    $arguments = @('artisan', 'components:refresh-prices', "--ids-file=$BatchFile")
+    if ($ForceRefresh) { $arguments += '--force' }
+    if ($DryRun) { $arguments += '--dry-run' }
+    if ($SkipMerchant) { $arguments += '--skip-merchant-check' }
+    $php = (Get-Command php -ErrorAction Stop).Source
+    $process = Start-Process -FilePath $php `
+        -ArgumentList $arguments `
+        -WorkingDirectory $root `
+        -RedirectStandardOutput $logFile `
+        -RedirectStandardError "$logFile.err" `
+        -WindowStyle Hidden `
+        -Wait `
+        -PassThru
+    $code = $process.ExitCode
 }
 finally {
     Pop-Location

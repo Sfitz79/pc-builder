@@ -97,7 +97,9 @@
         <div class="relative">
             <div class="flex">
                 {{-- Desktop Sidebar --}}
-                <x-pctg.sidebar />
+                @unless ($live)
+                    <x-pctg.sidebar />
+                @endunless
 
                 {{-- Main Content --}}
                 {{-- MEASURED 2026-10-08, mobile-first. At a 360px viewport the page
@@ -125,7 +127,6 @@
                         p-4
                         pb-36
                         md:p-6
-                        md:ml-72
                     "
                 >
                     {{ $slot }}

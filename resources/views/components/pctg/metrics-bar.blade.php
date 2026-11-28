@@ -8,15 +8,13 @@
      true when a part is simply missing, so a partial build must not be
      scored. --}}
 @php
-    $compatibilityExpr = "Object.keys(selected).every(k => selected[k])"
+    $compatibilityExpr = "buildComplete && compatibilityStatus === 'verified'"
         . " ? Object.values(compatibility).filter(Boolean).length + '/' + Object.keys(compatibility).length"
         . " : '—'";
 @endphp
 
 <div
     class="
-        sticky
-        top-16
         z-40
         border-b
         border-slate-800
@@ -30,7 +28,7 @@
             grid-cols-2
             gap-4
             p-4
-            md:grid-cols-4
+            {{ $live ? 'md:grid-cols-2' : 'md:grid-cols-4' }}
         "
     >
         {{-- Placeholder was the literal '£1,799'. That is a number we invented, and it
@@ -51,6 +49,7 @@
             title="Build Cost"
             :value="$buildTotal ?? '—'"
             :live="$live"
+            :expr="$live ? null : 'livePrice ? Number(livePrice.total).toLocaleString(\'en-GB\', {style: \'currency\', currency: \'GBP\'}) : \'—\''"
         />
 
         {{-- The three metrics below used to read Compatibility "100%",
@@ -81,6 +80,9 @@
              shape has not been read from a live response. Guessing the shape
              would ship another wrong number, which is precisely the mistake
              being removed here. Read it from a live payload, then bind it. --}}
+        @if ($live)
+            <x-pctg.metric title="Order status" value="—" expr="$store.checkout.hasOrder ? 'Ready for payment' : 'Checking selection…'" />
+        @else
         <x-pctg.metric
             title="Compatibility"
             value="—"
@@ -88,13 +90,16 @@
         />
 
         <x-pctg.metric
-            title="Performance"
+            title="Parts selected"
             value="—"
+            expr="(Object.keys(selected).length - missingComponents().length) + '/' + Object.keys(selected).length"
         />
 
         <x-pctg.metric
-            title="FPS"
+            title="Quote status"
             value="—"
+            expr="priceStatus === 'verified' ? 'Confirmed' : (priceStatus === 'checking' ? 'Checking…' : (priceStatus === 'error' ? 'Retry needed' : 'Choose parts'))"
         />
+        @endif
     </div>
 </div>

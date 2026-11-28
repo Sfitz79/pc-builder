@@ -1,54 +1,12 @@
-<aside
-    class="
-        hidden
-        md:block
-        fixed
-        left-0
-        top-16
-        bottom-0
-        w-72
-        border-r
-        border-slate-800
-        bg-[#171a21]/90
-        backdrop-blur-xl
-        overflow-y-auto
-    "
->
-    <div class="p-5">
-        <h2 class="mb-5 text-lg font-semibold">Components</h2>
-
-        <div class="space-y-3">
-            <x-pctg.sidebar-item active>
-                CPU
-            </x-pctg.sidebar-item>
-
-            <x-pctg.sidebar-item>
-                Motherboard
-            </x-pctg.sidebar-item>
-
-            <x-pctg.sidebar-item>
-                GPU
-            </x-pctg.sidebar-item>
-
-            <x-pctg.sidebar-item>
-                RAM
-            </x-pctg.sidebar-item>
-
-            <x-pctg.sidebar-item>
-                Storage
-            </x-pctg.sidebar-item>
-
-            <x-pctg.sidebar-item>
-                Cooling
-            </x-pctg.sidebar-item>
-
-            <x-pctg.sidebar-item>
-                Case
-            </x-pctg.sidebar-item>
-
-            <x-pctg.sidebar-item>
-                PSU
-            </x-pctg.sidebar-item>
-        </div>
+<aside class="pctg-builder-sidebar hidden w-64 shrink-0 self-start border-r border-slate-800 bg-[#171a21]/90 md:block" aria-label="Choose a component category">
+    <div class="space-y-2 p-4">
+        <h2 class="mb-4 text-lg font-semibold">Components</h2>
+        @foreach (['cpu' => 'CPU', 'motherboard' => 'Motherboard', 'gpu' => 'GPU', 'ram' => 'RAM', 'storage' => 'Storage', 'cooler' => 'CPU Cooler', 'case' => 'Case', 'psu' => 'PSU'] as $category => $label)
+            <button type="button" class="pctg-sidebar-item flex w-full items-center justify-between gap-3 text-left"
+                    @click="openSelector(@js($category))" :aria-label="'Choose ' + @js($label)">
+                <span>{{ $label }}</span>
+                <span class="text-xs text-slate-400" x-text="selected[@js($category)] ? 'Selected' : 'Choose'"></span>
+            </button>
+        @endforeach
     </div>
 </aside>

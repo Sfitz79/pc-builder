@@ -368,9 +368,13 @@ class PcppPriceService
     public const TRUSTED_RETAILERS = [
         'scan' => 'Scan',
         'scan.co.uk' => 'Scan',
+        'scancouk' => 'Scan',
         'overclockers' => 'Overclockers UK',
         'overclockers.co.uk' => 'Overclockers UK',
         'ocuk' => 'Overclockers UK',
+        'ccl' => 'CCL',
+        'cclonline' => 'CCL',
+        'cclonline.com' => 'CCL',
         'clove' => 'Clove',
         'clove.co.uk' => 'Clove',
         'onbuy' => 'OnBuy',
@@ -626,7 +630,7 @@ class PcppPriceService
         }
 
         // Already the retailer's own domain (amazon.co.uk, scan.co.uk, ...).
-        if (preg_match('/awin|tradedoubler|zanox|shareasale|affiliate|cread\.php/i', $host.' '.$url) !== 1) {
+        if (preg_match('/awin|tradedoubler|zanox|shareasale|affiliate|pxf\.io|cread\.php/i', $host.' '.$url) !== 1) {
             return $this->isHttpUrl($url) ? $url : null;
         }
 
@@ -705,7 +709,7 @@ class PcppPriceService
 
         // Out-of-stock language wins over everything: templates often render a
         // "notify me" link even for saleable items, never the reverse.
-        if (preg_match('/out of stock|currently unavailable|sold out|no longer available|temporarily unavailable|notify me (?:when|if)|back in stock/i', $flat) === 1) {
+        if (preg_match('/out of stock|currently unavailable|sold out|no longer available|temporarily unavailable|\bpre[ -]?order\b|\bback[ -]?order\b|notify me (?:when|if)|back in stock/i', $flat) === 1) {
             return ['confirmed' => false, 'reason' => 'merchant page reports out of stock'];
         }
 
@@ -764,12 +768,17 @@ class PcppPriceService
      */
     public function cheapestConfirmedOffer(array $rows): array
     {
-        $buyable = array_values(array_filter($rows, fn (array $r) => $r['in_stock']));
-        $pool = $buyable === [] ? $rows : $buyable;
+        $skippedIneligible = [];
+        $buyable = array_values(array_filter($rows, function (array $r) use (&$skippedIneligible): bool {
+            $eligible = ! empty($r['in_stock']) && self::isTrustedMerchant($r['merchant'] ?? null) && is_numeric($r['price'] ?? null) && (float) $r['price'] > 0;
+            if (! $eligible) $skippedIneligible[] = ['merchant' => $r['merchant'] ?? null, 'price' => $r['price'] ?? null, 'reason' => 'not an in-stock offer from a trusted UK retailer'];
+            return $eligible;
+        }));
+        $pool = $buyable;
 
         usort($pool, fn (array $a, array $b) => $a['price'] <=> $b['price']);
 
-        $skipped = [];
+        $skipped = $skippedIneligible;
 
         foreach ($pool as $row) {
             $check = $this->confirmAtMerchant($row['merchant_url'] ?? null, $row['merchant'] ?? null);

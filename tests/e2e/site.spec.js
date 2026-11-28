@@ -6,18 +6,54 @@ test.describe('Public site pages', () => {
     const resp = await page.goto('/');
     expect(resp?.status()).toBe(200);
 
-    await expect(page).toHaveTitle(/Welcome/);
+    await expect(page).toHaveTitle(/Custom Gaming PCs/);
     await expect(page.getByRole('heading', { name: /Dream Gaming PC/i })).toBeVisible();
     await expect(page.getByText(/AI Powered PC Builder/i)).toBeVisible();
 
     const startBuilding = page.getByRole('link', { name: /Start Building/i }).first();
     await expect(startBuilding).toBeVisible();
     await expect(startBuilding).toHaveAttribute('href', '/builder');
+
+    const catalogueLink = page.getByRole('link', { name: /PC Catalogue/i }).first();
+    await expect(catalogueLink).toBeVisible();
+    await expect(catalogueLink).toHaveAttribute('href', 'https://pctechguyonline.myshopify.com/collections/all');
+  });
+
+  test('desktop and mobile navigation expose the PC catalogue', async ({ page }) => {
+    const resp = await page.goto('/');
+    expect(resp?.status()).toBe(200);
+
+    const desktopCatalogueLink = page.getByRole('navigation', { name: 'Primary' })
+      .getByRole('link', { name: /PC Catalogue/i });
+    await expect(desktopCatalogueLink).toBeVisible();
+    await expect(desktopCatalogueLink).toHaveAttribute('href', 'https://pctechguyonline.myshopify.com/collections/all');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const catalogueLink = page.getByRole('navigation', { name: 'Mobile primary' })
+      .getByRole('link', { name: /PC Catalogue/i });
+    await expect(catalogueLink).toBeVisible();
+    await expect(catalogueLink).toHaveAttribute('href', 'https://pctechguyonline.myshopify.com/collections/all');
+  });
+
+  test('legacy pre-builts URL redirects to the Shopify catalogue', async ({ page }) => {
+    await page.goto('/prebuilts');
+    await expect(page).toHaveURL('https://pctechguyonline.myshopify.com/collections/all');
+    await expect(page.getByRole('heading', { name: 'Products' })).toBeVisible();
   });
 
   test('builder page loads the AI wizard', async ({ page }) => {
     const resp = await page.goto('/builder');
     expect(resp?.status()).toBe(200);
+
+    await expect(page.getByRole('link', { name: /PC Catalogue/i }).first())
+      .toHaveAttribute('href', 'https://pctechguyonline.myshopify.com/collections/all');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole('link', { name: 'Home', exact: true })).toBeVisible();
+    const mobileCatalogueLink = page.getByRole('link', { name: 'Catalogue', exact: true });
+    await expect(mobileCatalogueLink).toBeVisible();
+    await expect(mobileCatalogueLink)
+      .toHaveAttribute('href', 'https://pctechguyonline.myshopify.com/collections/all');
 
     await expect(page.getByRole('heading', { name: /Build Your Next PC/i })).toBeVisible();
     await expect(page.getByText(/AI Powered Builder/i)).toBeVisible();
@@ -33,7 +69,6 @@ test.describe('Public site pages', () => {
 
   const staticPages = [
     ['/components', /Components/i],
-    ['/prebuilts', /Pre-Builts/i],
     ['/support', /Support/i],
     ['/privacy', /Privacy Policy/i],
     ['/terms', /Terms of Service/i],

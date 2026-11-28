@@ -16,14 +16,18 @@
     $links = $isBusiness
         ? [
             'builder' => ['Business Builder', route('business.build')],
+            'home' => ['Home', route('home')],
             'business' => ['Business Range', route('business')],
+            'catalogue' => ['PC Catalogue', 'https://pctechguyonline.myshopify.com/collections/all'],
             'builds' => ['Saved Builds', route('builder.builds')],
             'checkout' => ['Checkout', route('builder.checkout')],
             'support' => ['Contact', route('support')],
         ]
         : [
             'builder' => ['Builder', route('builder')],
+            'home' => ['Home', route('home')],
             'ai' => ['AI Builder', route('builder.generate')],
+            'catalogue' => ['PC Catalogue', 'https://pctechguyonline.myshopify.com/collections/all'],
             'builds' => ['Saved Builds', route('builder.builds')],
             'checkout' => ['Checkout', route('builder.checkout')],
             'guides' => ['Guides', url('/best-gaming-pc-under-1500')],
@@ -79,7 +83,7 @@
                         {{ $isBusiness ? 'PCTG Business' : 'PCTG Builder' }}
                     </span>
                     <span x-show="!scrolled" x-transition.opacity.duration.200ms class="block text-xs text-slate-500">
-                        {{ $isBusiness ? 'Technology That Means Business' : 'Get Your Gamers Edge&trade;' }}
+                        {{ $isBusiness ? 'Technology That Means Business' : 'Get Your Gamers Edge™' }}
                     </span>
                 </span>
             </a>
@@ -97,6 +101,14 @@
         </nav>
 
         <div class="flex items-center gap-4">
+            <a
+                href="{{ route('home') }}"
+                class="text-sm text-slate-300 transition hover:text-white lg:hidden"
+            >Home</a>
+            <a
+                href="https://pctechguyonline.myshopify.com/collections/all"
+                class="text-sm text-slate-300 transition hover:text-white lg:hidden"
+            >Catalogue</a>
             <div class="h-9 w-9 rounded-full {{ $isBusiness ? 'bg-blue-500' : 'bg-red-500' }}"></div>
         </div>
     </div>
