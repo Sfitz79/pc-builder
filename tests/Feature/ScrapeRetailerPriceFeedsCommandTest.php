@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Console\Commands\ScrapeRetailerPriceFeeds;
 use App\Models\Category;
 use App\Models\Component;
 use App\Models\Manufacturer;
@@ -139,6 +140,33 @@ class ScrapeRetailerPriceFeedsCommandTest extends TestCase
         $fresh = $component->fresh();
         $this->assertEquals(150.0, $fresh->price);
         $this->assertNull($fresh->price_checked_at);
+    }
+
+    public function test_csv_keeps_the_legacy_pcpp_source_value(): void
+    {
+        $command = $this->app->make(ScrapeRetailerPriceFeeds::class);
+        $method = new \ReflectionMethod($command, 'csv');
+        $method->setAccessible(true);
+        $csv = $method->invoke($command, [[
+            'source' => 'pcpp',
+            'component_id' => 1,
+            'sku' => '',
+            'mpn' => '',
+            'product_name' => 'Part',
+            'price_gbp' => '10.00',
+            'currency' => 'GBP',
+            'vat_inclusive' => 'true',
+            'delivery_included' => 'true',
+            'in_stock' => 'false',
+            'stock_status' => 'pcpp_in_stock_unverified',
+            'merchant' => 'Example',
+            'product_url' => 'https://example.test/part',
+            'pcpp_product_url' => '',
+            'as_of' => '2026-11-29T00:00:00+00:00',
+        ]]);
+
+        $lines = explode("\n", trim((string) $csv));
+        $this->assertStringStartsWith('pcpartpicker,1,', $lines[1]);
     }
 
     public function test_write_keeps_csv_schema_and_manifest_without_writing_prices(): void

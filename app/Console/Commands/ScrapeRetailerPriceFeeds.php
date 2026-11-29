@@ -756,6 +756,12 @@ class ScrapeRetailerPriceFeeds extends Command
         }
         fputcsv($stream, $headers);
         foreach ($rows as $row) {
+            // The legacy exporter called the PCPartPicker feed "pcpp" internally
+            // but wrote "pcpartpicker" in the source column. Keep that value so
+            // existing consumers do not see a new source token.
+            if (($row['source'] ?? '') === 'pcpp') {
+                $row['source'] = 'pcpartpicker';
+            }
             fputcsv($stream, array_map(fn (string $header): string => (string) ($row[$header] ?? ''), $headers));
         }
         rewind($stream);
