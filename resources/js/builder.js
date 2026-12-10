@@ -714,12 +714,7 @@ bandKey() {
                 && String(board.socket).toLowerCase() !== 'unknown'
                 && String(cpu.socket).toLowerCase() === String(board.socket).toLowerCase());
 
-        const ramType = String(ram?.ram_type || ram?.specs?.type || ram?.specs?.speed || '').toUpperCase();
-        const boardSocket = String(board?.socket || '').toUpperCase();
-        const ramSpeed = Number.parseInt(ramType.match(/\d{4,5}/)?.[0] || '0', 10);
-        const ramIsDdr5 = ramType.includes('DDR5') || (!ramType.includes('DDR4') && ramSpeed >= 3600);
-        this.compatibility.ramSupported = !ram || !board || !ramType
-            || (['AM5', 'LGA1851'].includes(boardSocket) ? ramIsDdr5 : !ramIsDdr5);
+        this.compatibility.ramSupported = !ram || !board || this.memoryFitsBoard(ram, board);
 
         const gpuWattage = Number(gpu?.wattage || 0);
         const cpuWattage = Number(cpu?.wattage || 0);
@@ -1306,14 +1301,14 @@ bandKey() {
             return this.sameKnownSocket(item.socket, selected.motherboard.socket);
         }
 
-        if (category === 'motherboard' && selected.cpu) {
-            return this.sameKnownSocket(item.socket, selected.cpu.socket)
-                && (!selected.case || this.caseFitsBoard(selected.case, item));
+        if (category === 'motherboard') {
+            return (!selected.cpu || this.sameKnownSocket(item.socket, selected.cpu.socket))
+                && (!selected.case || this.caseFitsBoard(selected.case, item))
+                && (!selected.ram || this.memoryFitsBoard(selected.ram, item));
         }
 
         if (category === 'ram' && selected.motherboard) {
-            const requiredType = this.motherboardMemoryType(selected.motherboard);
-            return requiredType !== null && this.memoryType(item) === requiredType;
+            return this.memoryFitsBoard(item, selected.motherboard);
         }
 
         if (category === 'cooler' && selected.cpu) {
@@ -1352,6 +1347,15 @@ bandKey() {
         const firstSocket = this.knownSocket(first);
         const secondSocket = this.knownSocket(second);
         return firstSocket !== null && secondSocket !== null && firstSocket === secondSocket;
+    },
+
+    memoryFitsBoard(ram, board) {
+        const module = ram.memory_module_format ?? null;
+        const slot = board.memory_slot_format ?? null;
+        if (module === 'SO-DIMM' ? slot !== 'SO-DIMM' : slot === 'SO-DIMM') return false;
+
+        const requiredType = this.motherboardMemoryType(board);
+        return requiredType !== null && this.memoryType(ram) === requiredType;
     },
 
     memoryType(item) {

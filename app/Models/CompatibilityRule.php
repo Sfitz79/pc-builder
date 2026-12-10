@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\MemoryFormFactor;
 use Illuminate\Database\Eloquent\Model;
 
 class CompatibilityRule extends Model
@@ -86,6 +87,10 @@ class CompatibilityRule extends Model
 
         if ($ram === null || $board === null) {
             return true;
+        }
+
+        if (! MemoryFormFactor::fits($ram, $board)) {
+            return false;
         }
 
         $ramSpeed = strtoupper((string) ($ram['specs']['speed'] ?? $ram['speed'] ?? $this->arrayValue($ram, 'speed')));

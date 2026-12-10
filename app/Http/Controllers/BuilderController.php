@@ -9,6 +9,7 @@ use App\Services\CatalogueGate;
 use App\Services\CompatibilityService;
 use App\Services\FPSCalculationService;
 use App\Services\GeminiService;
+use App\Services\MemoryFormFactor;
 use App\Services\PartDimensions;
 use App\Services\ThreeD\BuildSceneService;
 use Illuminate\Contracts\View\View;
@@ -383,7 +384,19 @@ class BuilderController extends Controller
         $ids = collect($data['selection'])->map(fn ($item) => (int) ($item['id'] ?? 0))
             ->filter(fn ($id) => $id > 0);
 
-        $components = Component::query()->whereIn('id', $ids)->get();
+        $components = Component::query()->with('category')->whereIn('id', $ids)->get();
+        $boards = $components->filter(fn (Component $part) => $part->category?->slug === 'motherboard');
+        $modules = $components->filter(fn (Component $part) => $part->category?->slug === 'ram');
+        foreach ($boards as $board) {
+            foreach ($modules as $ram) {
+                if (! MemoryFormFactor::fits($ram->toArray(), $board->toArray())) {
+                    return response()->json([
+                        'message' => 'The selected memory module does not match the motherboard memory slot format.',
+                    ], 422);
+                }
+            }
+        }
+
         $parts = $this->pricing->sourcedParts($components)['total'];
         $complete = $this->pricing->completePrice($parts);
 
@@ -587,6 +600,8 @@ class BuilderController extends Controller
             'ram_type' => $category === 'ram'
                 ? CatalogueGate::ramType((string) $component->name, $specsArray)
                 : null,
+            'memory_module_format' => $category === 'ram' ? MemoryFormFactor::module($component->toArray()) : null,
+            'memory_slot_format' => $category === 'motherboard' ? MemoryFormFactor::slot($component->toArray()) : null,
             'storage_type' => $category === 'storage'
                 ? CatalogueGate::storageType((string) $component->name, $specsArray)
                 : null,

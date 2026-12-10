@@ -97,7 +97,8 @@ class CompatibilityService
 
         return [
             'cpuMotherboard' => $results->get('cpu_motherboard', true),
-            'ramSupported' => $results->get('memory', true),
+            'ramSupported' => MemoryFormFactor::fits($selection['ram'] ?? null, $selection['motherboard'] ?? null)
+                && $results->get('memory', true),
             'powerEnough' => $results->get('power', true),
             'gpuClearance' => $results->get('clearance', true),
             'coolerMount' => $results->get('cooler', true),

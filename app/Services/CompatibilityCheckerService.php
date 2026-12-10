@@ -22,6 +22,11 @@ class CompatibilityCheckerService
             }
         }
 
+        if (is_array($parts['ram'] ?? null) && is_array($parts['motherboard'] ?? null)
+            && ! MemoryFormFactor::fits($parts['ram'], $parts['motherboard'])) {
+            $errors[] = 'The selected memory module does not match the motherboard memory slot format.';
+        }
+
         // RAM type compatibility (DDR4 vs DDR5)
         if (!empty($parts['motherboard']) && !empty($parts['ram'])) {
             $mbRamType = $parts['motherboard']['ram_type'] ?? null;
